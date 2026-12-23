@@ -1,0 +1,8 @@
+services:
+  obsinet:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8889:8889"
+    volumes:
+      - ./data:/data

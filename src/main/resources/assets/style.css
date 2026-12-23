@@ -1,0 +1,40 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+* { font-family: 'JetBrains Mono', monospace; }
+
+body {
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.05'/%3E%3C/svg%3E");
+}
+
+/* Animations */
+@keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+.animate-pulse-dot { animation: pulse-dot 1.5s ease-in-out infinite; }
+.animate-blink { animation: blink 1s step-end infinite; }
+
+/* Arrow hover on parent */
+.card-link:hover .card-arrow { transform: translateX(4px); }
+.card-arrow { transition: transform 0.2s; }
+
+/* Input */
+.input {
+    width: 100%;
+    background: transparent;
+    border: 1px solid #27272a;
+    color: #d4d4d8;
+    padding: 0.6rem 0.75rem;
+    font-size: 0.875rem;
+    font-family: 'JetBrains Mono', monospace;
+    outline: none;
+    transition: border-color 0.2s, color 0.2s;
+}
+
+.input:focus {
+    border-color: #ef4444;
+    color: #fff;
+}
+
+.input::placeholder {
+    color: #3f3f46;
+}

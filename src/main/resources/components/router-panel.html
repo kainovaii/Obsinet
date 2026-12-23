@@ -1,0 +1,85 @@
+<div live:id="{{ _id }}" live:poll="5s" live:poll.action="refresh" class="text-xs">
+    {% if not router.configured %}
+    <div class="bg-zinc-950 border border-zinc-900 px-6 py-14 text-center">
+        <div class="text-sm text-zinc-400">No router configured</div>
+        <p class="text-zinc-500 mt-2">Set ROUTER_URL, ROUTER_USER, ROUTER_PASSWORD and ROUTER_CA in .env, then restart.</p>
+    </div>
+    {% elseif not router.connected %}
+    <div class="bg-red-950/30 border border-red-500/30 px-4 py-3 text-red-400">{{ router.error }}</div>
+    {% else %}
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-px bg-zinc-900 border border-zinc-900 mb-4">
+        <div class="bg-zinc-950 px-5 py-4"><div class="text-zinc-500 mb-1">Board</div><div class="text-white text-sm font-bold">{{ router.board }}</div></div>
+        <div class="bg-zinc-950 px-5 py-4"><div class="text-zinc-500 mb-1">RouterOS</div><div class="text-white text-sm font-bold">{{ router.version }}</div></div>
+        <div class="bg-zinc-950 px-5 py-4"><div class="text-zinc-500 mb-1">Uptime</div><div class="text-white text-sm font-bold">{{ router.uptime }}</div></div>
+        <div class="bg-zinc-950 px-5 py-4"><div class="text-zinc-500 mb-1">CPU</div><div class="text-white text-sm font-bold">{{ router.cpu }}</div></div>
+    </div>
+
+    <section class="bg-zinc-950 border border-zinc-900 mb-4">
+        <div class="px-5 py-3 border-b border-zinc-900 text-zinc-500 uppercase tracking-widest">Checks</div>
+        {% for c in router.checks %}
+        <div class="flex items-start gap-4 px-5 py-3 border-b border-zinc-900 last:border-b-0">
+            <span class="w-10 shrink-0 font-bold uppercase {% if c.level == 'ok' %}text-emerald-400{% elseif c.level == 'warn' %}text-amber-400{% else %}text-red-400{% endif %}">{{ c.level }}</span>
+            <span class="min-w-0"><span class="block text-white font-bold">{{ c.title }}</span><span class="block text-zinc-400 mt-0.5 break-words">{{ c.detail }}</span></span>
+        </div>
+        {% endfor %}
+    </section>
+
+    {% if message is not empty %}
+    <div class="bg-red-950/30 border border-red-500/30 px-4 py-3 mb-4 text-red-400">{{ message }}</div>
+    {% endif %}
+
+    {% if router.undeclared is not empty %}
+    <section class="bg-zinc-950 border border-amber-900 mb-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-zinc-900">
+            <span class="text-amber-400 uppercase tracking-widest">Used on the router, not in Obsinet</span>
+            <button type="button" live:click="importUsed" class="bg-red-500 hover:bg-red-600 text-black font-bold px-3 py-1.5 transition-colors">IMPORT AS INFRA</button>
+        </div>
+        {% for u in router.undeclared %}
+        <div class="flex flex-wrap justify-between gap-x-4 gap-y-1 px-5 py-3 border-b border-zinc-900 last:border-b-0">
+            <span class="text-white break-all">{{ u.cidr }}</span>
+            <span class="text-zinc-400">{{ u.label }}</span>
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    <section class="bg-zinc-950 border border-zinc-900 mb-4">
+        <div class="px-5 py-3 border-b border-zinc-900 text-zinc-500 uppercase tracking-widest">WireGuard peers</div>
+        {% for p in router.peers %}
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-1 sm:gap-4 px-5 py-3 border-b border-zinc-900 last:border-b-0">
+            <span class="text-white font-bold break-words">{{ p.name }}</span>
+            <span class="text-zinc-400">{{ p.interface }}</span>
+            <span class="text-zinc-400">{{ p.handshake }}</span>
+            <span class="text-zinc-400">↓ {{ p.rx }} · ↑ {{ p.tx }}</span>
+        </div>
+        {% else %}
+        <div class="px-5 py-6 text-zinc-500">No peer</div>
+        {% endfor %}
+    </section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <section class="bg-zinc-950 border border-zinc-900">
+            <div class="px-5 py-3 border-b border-zinc-900 text-zinc-500 uppercase tracking-widest">IPv6 routes</div>
+            {% for r in router.routes %}
+            <div class="flex flex-wrap justify-between gap-x-4 gap-y-1 px-5 py-3 border-b border-zinc-900 last:border-b-0">
+                <span class="{% if r.active %}text-white{% else %}text-zinc-500{% endif %} break-all">{{ r.destination }}</span>
+                <span class="text-zinc-400 break-all">{{ r.gateway }}{% if not r.active %} · inactive{% endif %}</span>
+            </div>
+            {% else %}
+            <div class="px-5 py-6 text-zinc-500">No route</div>
+            {% endfor %}
+        </section>
+        <section class="bg-zinc-950 border border-zinc-900">
+            <div class="px-5 py-3 border-b border-zinc-900 text-zinc-500 uppercase tracking-widest">IPv6 addresses</div>
+            {% for a in router.addresses %}
+            <div class="flex flex-wrap justify-between gap-x-4 gap-y-1 px-5 py-3 border-b border-zinc-900 last:border-b-0">
+                <span class="text-white break-all">{{ a.address }}</span>
+                <span class="text-zinc-400">{{ a.interface }}{% if a.advertise %} · <span class="text-amber-400">advertised</span>{% endif %}</span>
+            </div>
+            {% else %}
+            <div class="px-5 py-6 text-zinc-500">No address</div>
+            {% endfor %}
+        </section>
+    </div>
+    {% endif %}
+</div>

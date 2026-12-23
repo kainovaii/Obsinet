@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Obsinet{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body class="bg-black text-zinc-300 min-h-screen flex flex-col justify-between px-6">
+<div class="w-full max-w-6xl mx-auto pt-8">
+    <header class="flex flex-wrap items-center justify-between gap-4 pb-8 mb-10 border-b border-zinc-900">
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <a href="/" class="text-xl font-bold text-white tracking-tight">
+                Obsinet_<span class="text-red-500 animate-blink">|</span>
+            </a>
+            {% if isLogged %}
+            <nav class="flex items-center gap-4 text-xs">
+                {% if loggedUser.role == "ADMIN" %}
+                <a href="/" class="{% if nav == 'overview' %}text-white{% else %}text-zinc-400 hover:text-white{% endif %} transition-colors uppercase tracking-widest">Overview</a>
+                <a href="/prefixes" class="{% if nav == 'prefixes' %}text-white{% else %}text-zinc-400 hover:text-white{% endif %} transition-colors uppercase tracking-widest">Prefixes</a>
+                <a href="/clients" class="{% if nav == 'clients' %}text-white{% else %}text-zinc-400 hover:text-white{% endif %} transition-colors uppercase tracking-widest">Clients</a>
+                <a href="/router" class="{% if nav == 'router' %}text-white{% else %}text-zinc-400 hover:text-white{% endif %} transition-colors uppercase tracking-widest">Router</a>
+                <a href="/jobs" class="{% if nav == 'jobs' %}text-white{% else %}text-zinc-400 hover:text-white{% endif %} transition-colors uppercase tracking-widest">Jobs</a>
+                {% else %}
+                <a href="/portal" class="{% if nav == 'portal' %}text-white{% else %}text-zinc-400 hover:text-white{% endif %} transition-colors uppercase tracking-widest">My network</a>
+                <a href="/portal/check" class="{% if nav == 'check' %}text-white{% else %}text-zinc-400 hover:text-white{% endif %} transition-colors uppercase tracking-widest">Is it working?</a>
+                {% endif %}
+            </nav>
+            {% endif %}
+        </div>
+        {% if isLogged %}
+        <div class="relative group text-[12px]">
+            <button type="button" class="flex items-center gap-2 border border-zinc-800 group-hover:border-zinc-600 text-zinc-400 group-hover:text-white px-3 py-1.5 transition-colors tracking-wide">
+                <span class="font-mono">
+                    {% if loggedUser.role == "ADMIN" %}
+                   <span>♛ </span>
+                    {% endif %}
+                    {{ loggedUser.username }}
+                </span>
+                <span class="text-zinc-500">▾</span>
+            </button>
+            <div class="hidden group-hover:block group-focus-within:block absolute left-0 sm:left-auto sm:right-0 pt-2 w-48 z-50">
+                <div class="bg-zinc-950 border border-zinc-900 shadow-xl">
+                    <a data-flow="false" href="/account" class="block px-4 py-2.5 text-zinc-400 hover:text-white hover:bg-black transition-colors">Account</a>
+                    <a data-flow="false" href="/logout" class="block px-4 py-2.5 border-t border-zinc-900 text-red-400 hover:bg-red-500 hover:text-black transition-colors">Sign out →</a>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </header>
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+</div>
+<footer class="w-full max-w-4xl mx-auto py-8 mt-16 text-center text-xs text-zinc-800">
+    © 2026 KainoVaii — MIT License
+</footer>
+{{ flash() | raw }}
+</body>
+</html>

@@ -1,0 +1,56 @@
+{% extends "view/layout/front.html" %}
+{% block title %}Is it working? — Obsinet{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold text-white tracking-tight">Is it working?</h1>
+    <p class="text-xs text-zinc-500 mt-1">Switch the tunnel on, then stay here. This page updates every 10 seconds.</p>
+</div>
+
+{% for t in tunnels %}
+<section class="bg-zinc-950 border border-zinc-900 mb-4 text-xs">
+    <div class="px-5 py-3 border-b border-zinc-900 text-zinc-400 break-all"><span class="text-white font-bold">{{ t.name }}</span> · {{ t.cidr }}</div>
+
+    <div class="flex items-start gap-4 px-5 py-4 border-b border-zinc-900">
+        <span class="w-10 shrink-0 font-bold {% if t.state == 'connected' %}text-emerald-400{% elseif t.state == 'unknown' %}text-amber-400{% else %}text-red-400{% endif %}">{% if t.state == 'connected' %}OK{% elseif t.state == 'unknown' %}?{% else %}NO{% endif %}</span>
+        <div class="min-w-0">
+            {% if t.state == 'connected' %}
+            <div class="text-white font-bold">Your tunnel is connected</div>
+            <div class="text-zinc-400 mt-1">Received {{ t.down }}, sent {{ t.sent }}.</div>
+            {% elseif t.state == 'unknown' %}
+            <div class="text-white font-bold">The network cannot be checked right now</div>
+            <div class="text-zinc-400 mt-1">This is on our side. Your tunnel may still work.</div>
+            {% else %}
+            <div class="text-white font-bold">{% if t.state == 'offline' %}Your tunnel is off{% else %}Your device has never reached us{% endif %}</div>
+            <ul class="list-disc list-inside space-y-1 text-zinc-400 mt-2">
+                <li>Is the tunnel switched on in the WireGuard app?</li>
+                <li>Does your connection have IPv6? Switch the tunnel off and open <a href="https://test-ipv6.com" target="_blank" rel="noopener" class="underline text-white hover:text-red-400">test-ipv6.com</a>. Without IPv6 it cannot connect.</li>
+                <li>Did you create a new config since? Only the latest one works.</li>
+            </ul>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="flex items-start gap-4 px-5 py-4">
+        <span class="w-10 shrink-0 font-bold {% if t.inside %}text-emerald-400{% else %}text-amber-400{% endif %}">{% if t.inside %}OK{% else %}?{% endif %}</span>
+        <div class="min-w-0">
+            {% if t.inside %}
+            <div class="text-white font-bold">You are browsing through this network</div>
+            <div class="text-zinc-400 mt-1 break-all">You arrive here as {{ address }}.</div>
+            {% elseif ipv6 %}
+            <div class="text-white font-bold">This browser uses another IPv6 address</div>
+            <div class="text-zinc-400 mt-1 break-all">You arrive here as {{ address }}. If the tunnel is on another device, that is normal. Otherwise, switch it on and reload.</div>
+            {% else %}
+            <div class="text-white font-bold">This visit used IPv4, so it proves nothing</div>
+            <div class="text-zinc-400 mt-1">Browsers often prefer IPv4. Open <a href="https://test-ipv6.com" target="_blank" rel="noopener" class="underline text-white hover:text-red-400">test-ipv6.com</a> with the tunnel on: your IPv6 address should belong to the prefix above.</div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% else %}
+<div class="bg-zinc-950 border border-zinc-900 px-6 py-14 text-center">
+    <div class="text-sm text-zinc-400">No tunnel to check yet</div>
+    <a href="/portal" class="inline-block mt-4 bg-red-500 hover:bg-red-600 text-black text-xs font-bold px-4 py-2 transition-colors">SET ONE UP</a>
+</div>
+{% endfor %}
+{% endblock %}

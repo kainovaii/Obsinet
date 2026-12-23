@@ -1,0 +1,53 @@
+{% extends "view/layout/front.html" %}
+{% block title %}Client devices — Obsinet{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-3 mb-6">
+    <div class="min-w-0">
+        <a href="/portal" class="text-xs text-zinc-500 hover:text-white transition-colors">← BACK</a>
+        <h1 class="text-2xl font-bold text-white tracking-tight mt-2 break-all">{{ name }}</h1>
+        <p class="text-xs text-zinc-500 mt-1 break-all">{{ cidr }}</p>
+    </div>
+    <a href="/portal/{{ id }}/devices" class="border border-zinc-800 hover:border-zinc-600 text-zinc-400 hover:text-white text-xs px-3.5 py-2 transition-colors">REFRESH</a>
+</div>
+
+<nav class="flex gap-6 border-b border-zinc-900 mb-6 text-xs font-bold">
+    <a href="/portal/{{ id }}/gateway" class="pb-3 border-b-2 transition-colors {% if tab == 'router' %}border-red-500 text-white{% else %}border-transparent text-zinc-500 hover:text-white{% endif %}">ROUTER</a>
+    <a href="/portal/{{ id }}/devices" class="pb-3 border-b-2 transition-colors {% if tab == 'devices' %}border-red-500 text-white{% else %}border-transparent text-zinc-500 hover:text-white{% endif %}">CLIENT DEVICES</a>
+</nav>
+
+<div class="flex flex-col lg:flex-row gap-4 items-start text-xs">
+    <section class="w-full min-w-0 lg:flex-1 bg-zinc-950 border border-zinc-900">
+        {% for d in devices %}
+        <div class="flex items-center justify-between gap-4 px-5 py-4 border-b border-zinc-900">
+            <div class="min-w-0">
+                <div class="text-sm font-bold text-white break-all">{{ d.name }}</div>
+                <div class="text-zinc-400 break-all mt-1">{% if d.single %}{{ d.address }}{% else %}{{ d.cidr }}{% endif %}</div>
+                <div class="flex items-center gap-2 text-zinc-500 mt-1"><span class="w-2 h-2 rounded-full {% if d.state == 'connected' %}bg-emerald-400{% else %}bg-zinc-600{% endif %}"></span>{{ d.state }}{% if d.tunnel %} · ↓ {{ d.down }} · ↑ {{ d.sent }}{% endif %}</div>
+            </div>
+            <a href="/portal/{{ d.id }}/{% if d.tunnel %}gateway{% else %}setup{% endif %}" class="shrink-0 border border-zinc-800 hover:border-zinc-600 text-zinc-300 hover:text-white font-bold px-4 py-2 transition-colors">{% if d.tunnel %}MANAGE{% else %}SET UP{% endif %}</a>
+        </div>
+        {% else %}
+        <div class="px-6 py-14 text-center text-sm text-zinc-400">No client device yet</div>
+        {% endfor %}
+    </section>
+
+    <aside class="w-full lg:w-72 lg:shrink-0 bg-zinc-950 border border-zinc-900 p-5">
+        <div class="text-zinc-500 uppercase tracking-widest mb-4">New device</div>
+        {% if canAdd %}
+        <form method="POST" action="/portal/machines" class="space-y-4">
+            {{ csrf_field() | raw }}
+            <input type="hidden" name="router" value="{{ id }}">
+            <div>
+                <label for="name" class="block text-zinc-500 mb-1.5">Name</label>
+                <input id="name" type="text" name="name" required maxlength="48" autocomplete="off" placeholder="my-vps" class="input" style="font-size:.75rem">
+            </div>
+            <button type="submit" class="w-full bg-red-500 hover:bg-red-600 text-black font-bold px-4 py-2 transition-colors">ADD</button>
+            <p class="text-zinc-500">A VPS, a phone, a computer in another place. What is plugged behind your router needs nothing here.</p>
+        </form>
+        {% else %}
+        <p class="text-zinc-500">{{ max }} prefixes at most, routers included. Remove one to add another.</p>
+        {% endif %}
+    </aside>
+</div>
+{% endblock %}

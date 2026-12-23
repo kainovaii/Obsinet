@@ -1,0 +1,160 @@
+{% extends "view/layout/front.html" %}
+{% block title %}{{ name }} — Obsinet{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-3 mb-6">
+    <div class="min-w-0">
+        <a href="/portal" class="text-xs text-zinc-500 hover:text-white transition-colors">← MY NETWORK</a>
+        <h1 class="text-2xl font-bold text-white tracking-tight mt-2 break-all">{{ name }}</h1>
+        <p class="text-xs text-zinc-500 mt-1 break-all">{{ kind }} · {% if single %}{{ address }}{% else %}{{ cidr }}{% endif %}</p>
+    </div>
+    <a href="/portal/{{ id }}/machine" class="border border-zinc-800 hover:border-zinc-600 text-zinc-400 hover:text-white text-xs px-3.5 py-2 transition-colors">REFRESH</a>
+</div>
+
+{% if not tunnel %}
+<div class="bg-zinc-950 border border-zinc-900 px-5 py-8 mb-4 text-xs">
+    <p class="text-zinc-400 mb-4">Not connected yet. It takes about two minutes to set up.</p>
+    <a href="/portal/{{ id }}/setup" class="inline-block bg-red-500 hover:bg-red-600 text-black font-bold px-4 py-2 transition-colors">SET IT UP</a>
+</div>
+{% else %}
+
+{% if linked and not online %}
+<div class="bg-zinc-950 border border-amber-900 px-4 py-3 mb-4 text-xs text-amber-400">{% if known %}This machine last called {{ seen }}. What follows may be out of date. On it, run: sudo obsinet status{% else %}Waiting for this machine. It calls every 30 seconds.{% endif %}</div>
+{% endif %}
+
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-px bg-zinc-900 border border-zinc-900 mb-4 text-xs">
+    <div class="bg-zinc-950 px-5 py-4">
+        <div class="text-zinc-500 mb-1">Tunnel</div>
+        <div class="font-bold {% if state == 'connected' %}text-emerald-400{% else %}text-amber-400{% endif %}">{{ state | upper }}</div>
+        <div class="text-zinc-500 mt-1">↓ {{ down }} · ↑ {{ sent }}</div>
+    </div>
+    <div class="bg-zinc-950 px-5 py-4">
+        {% if linked and not single %}
+        <div class="text-zinc-500 mb-1">Behind it</div>
+        <div class="font-bold {% if lan == 'ok' %}text-emerald-400{% else %}text-amber-400{% endif %}">{% if lan == 'ok' %}SHARED{% elseif lan == 'cable' %}NOTHING PLUGGED IN{% elseif lan == 'unknown' %}UNKNOWN{% else %}PROBLEM{% endif %}</div>
+        {% if lan == 'address' or lan == 'announce' %}<div class="text-zinc-500 mt-1">On it, run: sudo systemctl restart obsinet</div>{% endif %}
+        {% for h in hosts %}<div class="text-zinc-300 break-all mt-1">{{ h }}</div>{% endfor %}
+        {% if lan == 'ok' and hosts is empty %}<div class="text-zinc-500 mt-1">No address seen lately. Plug a machine in, it gets one by itself.</div>{% endif %}
+        {% else %}
+        <div class="text-zinc-500 mb-1">Address</div>
+        <div class="text-white break-all">{{ address }}</div>
+        {% endif %}
+    </div>
+</div>
+
+{% if linked %}
+<section class="bg-zinc-950 border border-zinc-900 mb-4 text-xs">
+    <div class="px-5 py-3 border-b border-zinc-900 text-zinc-500 uppercase tracking-widest">Open ports</div>
+    {% if ports is not empty and not inbound %}
+    <div class="px-5 py-3 border-b border-zinc-900 text-amber-400">Inbound is closed on our side, so nothing arrives. Open it in Settings below.</div>
+    {% endif %}
+    {% for p in ports %}
+    <div class="flex items-center justify-between gap-3 px-5 py-3 border-b border-zinc-900">
+        <div class="min-w-0">
+            <div class="text-white font-bold">{{ p.proto }} {{ p.port }}</div>
+            {% if not single %}<div class="text-zinc-400 break-all mt-1">{{ p.address }}</div>{% endif %}
+            {% if not p.applied %}<div class="text-amber-400 mt-1">waiting for the machine</div>{% endif %}
+        </div>
+        <form method="POST" action="/portal/{{ id }}/ports/close">
+            {{ csrf_field() | raw }}
+            <input type="hidden" name="opening" value="{{ p.id }}">
+            <button type="submit" class="border border-zinc-800 hover:border-zinc-600 text-zinc-300 hover:text-white font-bold px-3 py-1.5 transition-colors">CLOSE</button>
+        </form>
+    </div>
+    {% endfor %}
+    {% for l in local %}
+    <div class="px-5 py-3 border-b border-zinc-900">
+        <div class="text-zinc-300 break-all">{{ l }}</div>
+        <div class="text-zinc-500 mt-1">opened on the machine itself, close it there</div>
+    </div>
+    {% endfor %}
+    {% if ports is empty and local is empty %}
+    <div class="px-5 py-4 border-b border-zinc-900 text-zinc-400">None. The internet cannot start a connection to it.</div>
+    {% endif %}
+    <form method="POST" action="/portal/{{ id }}/ports" class="px-5 py-4">
+        {{ csrf_field() | raw }}
+        <div class="flex flex-wrap items-end gap-3">
+            {% if single %}
+            <input type="hidden" name="address" value="{{ address }}">
+            {% else %}
+            <div class="w-full sm:flex-1">
+                <label for="address" class="block text-zinc-500 mb-1.5">Which one behind it</label>
+                <input id="address" type="text" name="address" required maxlength="45" autocomplete="off" list="hosts" placeholder="Its IPv6 address" class="input" style="font-size:.75rem">
+                <datalist id="hosts"><option value="{{ address }}">the router itself</option>{% for h in hosts %}<option value="{{ h }}"></option>{% endfor %}</datalist>
+            </div>
+            {% endif %}
+            <div class="w-28">
+                <label for="port" class="block text-zinc-500 mb-1.5">Port</label>
+                <input id="port" type="number" name="port" required min="1" max="65535" placeholder="443" class="input" style="font-size:.75rem">
+            </div>
+            <div class="w-28">
+                <label for="proto" class="block text-zinc-500 mb-1.5">Type</label>
+                <select id="proto" name="proto" class="input" style="background:#000;font-size:.75rem">
+                    <option value="tcp">TCP</option>
+                    <option value="udp">UDP</option>
+                </select>
+            </div>
+            <button type="submit" class="bg-red-500 hover:bg-red-600 text-black font-bold px-4 py-2.5 transition-colors">OPEN</button>
+        </div>
+        <p class="text-zinc-500 mt-3">Anyone on the internet can reach it.{% if not single %} Give that machine a fixed address, computers often change theirs.{% endif %}</p>
+    </form>
+</section>
+{% endif %}
+{% endif %}
+
+<details class="bg-zinc-950 border border-zinc-900 text-xs"{% if not linked %} open{% endif %}>
+    <summary class="cursor-pointer px-5 py-3 text-zinc-500 hover:text-white uppercase tracking-widest transition-colors">Settings</summary>
+    <form method="POST" action="/portal/{{ id }}/name" class="flex flex-wrap items-end gap-3 px-5 py-4 border-t border-zinc-900">
+        {{ csrf_field() | raw }}
+        <div class="w-full sm:w-72">
+            <label for="name" class="block text-zinc-500 mb-1.5">Name</label>
+            <input id="name" type="text" name="name" required maxlength="48" autocomplete="off" value="{{ name }}" class="input" style="font-size:.75rem">
+        </div>
+        <button type="submit" class="border border-zinc-800 hover:border-zinc-600 text-zinc-300 hover:text-white font-bold px-4 py-2.5 transition-colors">RENAME</button>
+    </form>
+    {% if tunnel %}
+    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-t border-zinc-900">
+        <div class="min-w-0">
+            <div class="text-white font-bold">Inbound connections: {% if inbound %}open{% else %}closed{% endif %}</div>
+            <div class="text-zinc-500 mt-1">{% if linked %}Follows your open ports by itself.{% elseif inbound %}The internet can reach every port of this device.{% else %}The internet cannot start a connection to this device.{% endif %}</div>
+        </div>
+        {% if inbound %}
+        <form method="POST" action="/portal/{{ id }}/inbound">
+            {{ csrf_field() | raw }}
+            <input type="hidden" name="state" value="closed">
+            <button type="submit" class="border border-zinc-800 hover:border-zinc-600 text-zinc-300 hover:text-white font-bold px-4 py-2 transition-colors">CLOSE INBOUND</button>
+        </form>
+        {% else %}
+        <details>
+            <summary class="cursor-pointer list-none inline-block border border-zinc-800 hover:border-zinc-600 text-zinc-300 hover:text-white font-bold px-4 py-2 transition-colors">OPEN INBOUND</summary>
+            <form method="POST" action="/portal/{{ id }}/inbound" class="mt-3">
+                {{ csrf_field() | raw }}
+                <input type="hidden" name="state" value="open">
+                <p class="text-zinc-500 mb-2">{% if linked %}The machine still only opens the ports you chose.{% else %}The internet can then reach every port of this device. Turn on its firewall first.{% endif %}</p>
+                <button type="submit" class="bg-red-500 hover:bg-red-600 text-black font-bold px-4 py-2 transition-colors">CONFIRM OPEN</button>
+            </form>
+        </details>
+        {% endif %}
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-t border-zinc-900">
+        <div class="min-w-0">
+            <div class="text-white font-bold">Connect another device instead</div>
+            <div class="text-zinc-500 mt-1">It takes this one's place, with the same addresses.</div>
+        </div>
+        <a href="/portal/{{ id }}/setup" class="border border-zinc-800 hover:border-zinc-600 text-zinc-300 hover:text-white font-bold px-4 py-2 transition-colors">NEW CONFIG</a>
+    </div>
+    {% endif %}
+    {% if canRemove %}
+    <div class="px-5 py-4 border-t border-zinc-900">
+        <details>
+            <summary class="cursor-pointer list-none inline-block border border-red-500/40 hover:border-red-500 text-red-400 font-bold px-4 py-2 transition-colors">REMOVE THIS MACHINE</summary>
+            <form method="POST" action="/portal/{{ id }}/remove" class="mt-3">
+                {{ csrf_field() | raw }}
+                <p class="text-zinc-500 mb-2">{{ name }} is cut off and its addresses can go to someone else.</p>
+                <button type="submit" class="bg-red-500 hover:bg-red-600 text-black font-bold px-4 py-2 transition-colors">CONFIRM REMOVE</button>
+            </form>
+        </details>
+    </div>
+    {% endif %}
+</details>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "view/layout/front.html" %}
+{% block title %}Overview — Obsinet{% endblock %}
+
+{% block content %}
+<div class="mb-8">
+    <h1 class="text-2xl font-bold text-white tracking-tight">Overview</h1>
+    <p class="text-xs text-zinc-500 mt-1">Your address plan and the tunnels built on it.</p>
+</div>
+
+<div class="grid grid-cols-1 sm:grid-cols-4 gap-px bg-zinc-900 border border-zinc-900 mb-8">
+    <div class="bg-zinc-950 px-5 py-4">
+        <p class="text-xs text-zinc-500 uppercase tracking-widest mb-1">Clients</p>
+        <p class="text-lg font-bold text-white">{{ clientCount }}</p>
+    </div>
+    <div class="bg-zinc-950 px-5 py-4">
+        <p class="text-xs text-zinc-500 uppercase tracking-widest mb-1">Assigned prefixes</p>
+        <p class="text-lg font-bold text-white">{{ prefixCount }}</p>
+    </div>
+    <div class="bg-zinc-950 px-5 py-4">
+        <p class="text-xs text-zinc-500 uppercase tracking-widest mb-1">Tunnels</p>
+        <p class="text-lg font-bold text-white">{{ tunnelCount }}</p>
+    </div>
+    <div class="bg-zinc-950 px-5 py-4">
+        <p class="text-xs text-zinc-500 uppercase tracking-widest mb-1">Used by infra</p>
+        <p class="text-lg font-bold text-white">{{ infraCount }}</p>
+    </div>
+</div>
+
+<div class="bg-zinc-950 border border-zinc-900">
+    <div class="px-5 py-3 border-b border-zinc-900 text-xs text-zinc-500 uppercase tracking-widest">Blocks</div>
+    {% for b in blocks %}
+    <a href="/prefixes?block={{ b.id }}" class="card-link flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-zinc-900 last:border-b-0 hover:bg-black transition-colors text-xs">
+        <span>
+            <span class="block text-sm font-bold text-white">{{ b.cidr }}</span>
+            <span class="block text-zinc-500 mt-1">{{ b.name }} · split into /{{ b.assignLength }}</span>
+        </span>
+        <span class="text-zinc-400">{{ b.used }} / {{ b.slots }} used <span class="card-arrow inline-block text-red-500 ml-2">→</span></span>
+    </a>
+    {% else %}
+    <div class="px-6 py-14 text-center">
+        <div class="text-sm text-zinc-400">No block yet</div>
+        <a href="/prefixes" class="inline-block mt-4 bg-red-500 hover:bg-red-600 text-black text-xs font-bold px-4 py-2 transition-colors">+ ADD BLOCK</a>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

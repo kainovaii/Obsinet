@@ -1,0 +1,21 @@
+{% extends "view/layout/front.html" %}
+{% block content %}
+<div class="min-h-[60vh] flex items-center justify-center">
+    <div class="w-full max-w-sm">
+        <form method="POST" action="/login">
+            {{ csrf_field() | raw }}
+            <div class="mb-5">
+                <label class="block text-xs text-zinc-500 mb-2 uppercase tracking-widest">Username</label>
+                <input type="text" name="username" autocomplete="username" class="input" placeholder="your_username" value="{{ old.username }}" >
+            </div>
+            <div class="mb-8">
+                <label class="block text-xs text-zinc-500 mb-2 uppercase tracking-widest">Password</label>
+                <input type="password"name="password"autocomplete="current-password"class="input"placeholder="••••••••">
+            </div>
+            <button type="submit" data-flow="false" class="w-full bg-red-500 hover:bg-red-600 text-black text-sm font-bold py-3 transition-colors tracking-wide">
+                SIGN IN →
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "view/layout/front.html" %}
+{% block title %}Router — Obsinet{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+    <a href="/portal/{{ id }}/setup" class="text-xs text-zinc-500 hover:text-white transition-colors">← BACK</a>
+    <h1 class="text-2xl font-bold text-white tracking-tight mt-2">{% if found %}{% if on == "router" %}Set up your router{% else %}Connect your machine{% endif %}{% else %}Code used or expired{% endif %}</h1>
+    <p class="text-xs text-zinc-500 mt-1 break-all">{{ cidr }}</p>
+</div>
+
+{% if found %}
+<section class="bg-zinc-950 border border-zinc-900 p-5 text-xs">
+    <p class="text-zinc-300 mb-2">1. On the machine (Debian or Ubuntu), download the client:</p>
+    <pre class="bg-black border border-zinc-900 p-4 text-zinc-300 whitespace-pre-wrap break-all select-all mb-4">curl -fsSLo obsinet.sh {{ site }}/assets/obsinet.sh</pre>
+    <p class="text-zinc-300 mb-2">2. Join.{% if on == "router" %} It asks which network card your machines are plugged into.{% endif %}</p>
+    <pre class="bg-black border border-zinc-900 p-4 text-zinc-300 whitespace-pre-wrap break-all select-all mb-4">sudo bash obsinet.sh join {{ site }} {{ code }}{% if on == "router" %} --lan ask{% endif %}</pre>
+    <ul class="list-disc list-inside space-y-1 text-zinc-400">
+        <li>The code works once, for 15 minutes. Whoever has it can take over your prefix.</li>
+        <li>If another device uses this prefix, it is disconnected when this machine joins.</li>
+        {% if on == "machine" %}
+        <li>All its IPv6 goes through this network from then on. If you are connected over SSH, use its IPv4 address.</li>
+        <li>If it hosts sites, they stop answering on the IPv6 address of their usual provider.</li>
+        {% endif %}
+    </ul>
+</section>
+<a href="/portal/check" class="inline-block mt-6 bg-red-500 hover:bg-red-600 text-black text-xs font-bold px-5 py-2.5 transition-colors">IT IS DONE, CHECK IT →</a>
+{% else %}
+<div class="bg-zinc-950 border border-zinc-900 px-5 py-8 text-xs">
+    <p class="text-zinc-400 mb-4">If your machine has joined, you are done. Otherwise, create a new code.</p>
+    <div class="flex flex-wrap items-start gap-2">
+        <a href="/portal/check" class="inline-block border border-zinc-800 hover:border-zinc-600 text-zinc-300 hover:text-white font-bold px-4 py-2 transition-colors">CHECK IT</a>
+        <form method="POST" action="/portal/{{ id }}/router">
+            {{ csrf_field() | raw }}
+            <input type="hidden" name="on" value="{{ on }}">
+            <button type="submit" class="bg-red-500 hover:bg-red-600 text-black font-bold px-4 py-2 transition-colors">NEW CODE</button>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
