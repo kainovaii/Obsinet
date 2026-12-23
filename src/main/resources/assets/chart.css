@@ -1,0 +1,40 @@
+/* Traffic chart. The two colors were checked for color blindness on both themes. */
+:root { --chart-down: #3987e5; --chart-up: #d95926; }
+
+.chart { padding: 1.25rem 1.25rem 2.25rem 5.25rem; }
+.chart-plot { position: relative; height: 200px; }
+.chart-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chart-grid { stroke: rgb(var(--line)); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.chart-down { stroke: var(--chart-down); }
+.chart-up { stroke: var(--chart-up); }
+.chart-area { fill: var(--chart-down); opacity: 0.12; }
+.chart-y { position: absolute; right: 100%; margin-right: 0.6rem; transform: translateY(-50%); white-space: nowrap; color: rgb(var(--muted)); font-size: 0.71875rem; }
+.chart-x { position: absolute; top: 100%; margin-top: 0.6rem; transform: translateX(-50%); white-space: nowrap; color: rgb(var(--muted)); font-size: 0.71875rem; }
+.chart-key { display: inline-block; width: 12px; height: 2px; flex-shrink: 0; vertical-align: middle; }
+.chart-key-down { background: var(--chart-down); }
+.chart-key-up { background: var(--chart-up); }
+
+.chart-columns { position: absolute; inset: 0; display: flex; }
+.chart-column { position: relative; flex: 1; }
+.chart-column:hover::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px solid rgb(var(--muted)); }
+.chart-tip { display: none; position: absolute; top: 0; left: calc(50% + 10px); z-index: 10; padding: 0.5rem 0.75rem; border-radius: 6px; background: rgb(var(--panel)); border: 1px solid rgb(var(--line-hover)); color: rgb(var(--ink-3)); white-space: nowrap; line-height: 1.6; pointer-events: none; }
+.chart-tip-left { left: auto; right: calc(50% + 10px); }
+.chart-column:hover .chart-tip { display: block; }
+.chart-tip b { color: rgb(var(--ink)); }
+.chart-tip .chart-key { margin-right: 0.5rem; }
+.chart-time { color: rgb(var(--muted)); }
+
+.chart-table { max-height: 260px; overflow: auto; padding: 0 1.25rem 1rem; }
+.chart-table table { width: 100%; border-collapse: collapse; }
+.chart-table th { position: sticky; top: 0; background: rgb(var(--panel)); color: rgb(var(--muted)); font-weight: 400; text-align: right; padding: 0.35rem 0; }
+.chart-table td { border-top: 1px solid rgb(var(--line)); color: rgb(var(--ink-2)); text-align: right; padding: 0.35rem 0; font-variant-numeric: tabular-nums; }
+.chart-table th:first-child, .chart-table td:first-child { text-align: left; }
+
+.chart-bar { display: block; height: 5px; border-radius: 3px; margin-top: 0.5rem; background: rgb(var(--line)); }
+.chart-bar span { display: block; height: 100%; background: var(--chart-down); border-radius: 3px; }
+
+@media (max-width: 640px) {
+    .chart { padding-left: 4.5rem; }
+    .chart-x-minor { display: none; }
+}

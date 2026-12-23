@@ -20,5 +20,10 @@ public class Prefix extends Model
      * Router this client device is listed under: 0 for a router, -1 when it was assigned before this existed.
      */
     public long getParentId() { return getLong("parent_id"); }
+
+    /**
+     * True for a client device that takes one address inside the prefix of its router.
+     */
+    public boolean isAddress() { return getCidr().endsWith("/128"); }
     public boolean isInfra() { return getClientId() == 0L; }
 }

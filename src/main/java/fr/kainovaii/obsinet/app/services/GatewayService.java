@@ -130,8 +130,9 @@ public class GatewayService
         Cidr6 host;
         try { host = Cidr6.containing(text + "/128"); }
         catch (IllegalArgumentException e) { throw new IllegalArgumentException("This is not an IPv6 address."); }
-        Cidr6 network = Cidr6.parse(prefix.getCidr()).child(0, 64);
-        if (!network.overlaps(host)) throw new IllegalArgumentException("This address is not in " + network + ".");
+        Cidr6 own = Cidr6.parse(prefix.getCidr());
+        Cidr6 network = own.isSingleAddress() ? own : own.child(0, 64);
+        if (!network.overlaps(host)) throw new IllegalArgumentException(own.isSingleAddress() ? "This device only has " + own.host() + "." : "This address is not in " + network + ".");
 
         String clean = host.address(0);
         synchronized (WRITE_LOCK) {

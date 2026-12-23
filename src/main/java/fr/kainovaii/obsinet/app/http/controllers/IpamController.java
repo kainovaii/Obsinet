@@ -6,15 +6,14 @@ import com.obsidian.core.routing.methods.POST;
 import com.obsidian.core.security.csrf.annotations.CsrfProtect;
 import com.obsidian.core.security.role.HasRole;
 import com.obsidian.core.security.user.RequireLogin;
+import fr.kainovaii.obsinet.app.config.EnvConfig;
 import fr.kainovaii.obsinet.app.models.Block;
-import fr.kainovaii.obsinet.app.models.Client;
 import fr.kainovaii.obsinet.app.models.Prefix;
-import fr.kainovaii.obsinet.app.models.Tunnel;
 import fr.kainovaii.obsinet.app.net.Cidr6;
-import fr.kainovaii.obsinet.app.services.AccessService;
-import fr.kainovaii.obsinet.app.services.GatewayService;
 import fr.kainovaii.obsinet.app.services.IpamService;
+import fr.kainovaii.obsinet.app.services.TrafficService;
 import fr.kainovaii.obsinet.app.services.TunnelService;
+import fr.kainovaii.obsinet.app.traffic.TrafficStore;
 import spark.Request;
 import spark.Response;
 
@@ -23,10 +22,9 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
- * Overview, prefixes and clients. Plain links and forms, no JavaScript.
+ * Overview, blocks and prefixes. Plain links and forms, no JavaScript.
  */
 @Controller
 @HasRole("ADMIN")
@@ -36,8 +34,7 @@ public class IpamController extends ActionController
 
     private final IpamService ipam = new IpamService();
     private final TunnelService tunnels = new TunnelService();
-    private final GatewayService gateways = new GatewayService();
-    private final AccessService access = new AccessService();
+    private final TrafficService traffic = new TrafficService();
 
     /**
      * Home page. Clients are sent to their portal, so this route only requires a login.
@@ -54,10 +51,31 @@ public class IpamController extends ActionController
         Map<String, Object> m = model("overview");
         m.put("blocks", blockRows(prefixes));
         m.put("clientCount", ipam.findClients().size());
-        m.put("prefixCount", prefixes.size());
+        m.put("prefixCount", IpamService.blocksOf(prefixes));
         m.put("tunnelCount", tunnels.findAll().size());
         m.put("infraCount", prefixes.stream().filter(Prefix::isInfra).count());
+        if (!EnvConfig.get("ROUTER_URL").isEmpty()) {
+            m.put("chart", traffic.chart(TrafficStore.UPLINK, req.queryParams("range")));
+            m.put("chartUrl", "/");
+            m.put("chartTitle", "Uplink traffic");
+            m.put("top", traffic.top(prefixes, req.queryParams("range"), 10));
+        }
         return page("overview.html", m);
+    }
+
+    @GET(value = "/prefixes/:id/traffic", name = "prefixes.traffic")
+    private Object traffic(Request req, Response res)
+    {
+        long id = number(req.params(":id"), 0);
+        Prefix prefix = ipam.findPrefixes().stream().filter(p -> p.getId() == id).findFirst().orElse(null);
+        if (prefix == null) return fail("Prefix not found.", "/clients");
+        Map<String, Object> m = model("clients");
+        m.put("name", prefix.getLabel());
+        m.put("back", prefix.isInfra() ? "/prefixes" : "/clients/" + prefix.getClientId());
+        m.put("cidr", prefix.getCidr());
+        m.put("chart", traffic.chart(id, req.queryParams("range")));
+        m.put("chartUrl", "/prefixes/" + id + "/traffic");
+        return page("traffic.html", m);
     }
 
     @GET(value = "/prefixes", name = "prefixes")
@@ -77,7 +95,7 @@ public class IpamController extends ActionController
 
         Map<Long, Prefix> used = new HashMap<>();
         for (Prefix p : all) {
-            if (p.getBlockId() == block.getId()) used.put(p.getSlot(), p);
+            if (p.getBlockId() == block.getId() && !p.isAddress()) used.put(p.getSlot(), p);
         }
         long next = IpamService.nextFreeSlot(slots, used.keySet());
 
@@ -127,38 +145,8 @@ public class IpamController extends ActionController
         m.put("prefixId", current == null ? 0L : current.getId());
         m.put("label", current == null ? "" : current.getLabel());
         m.put("infra", current != null && current.isInfra());
+        m.put("clientId", current == null || current.isInfra() ? 0L : current.getClientId());
         return page("prefixes.html", m);
-    }
-
-    @GET(value = "/clients", name = "clients")
-    private Object clients(Request req, Response res)
-    {
-        List<Prefix> prefixes = ipam.findPrefixes();
-        Map<Long, String> accounts = access.summary();
-        Map<Long, Tunnel> tunnelled = tunnels.findAll().stream().collect(Collectors.toMap(Tunnel::getPrefixId, t -> t));
-        List<Map<String, Object>> rows = new ArrayList<>();
-        for (Client client : ipam.findClients()) {
-            List<Map<String, Object>> owned = new ArrayList<>();
-            for (Prefix p : prefixes) {
-                if (p.getClientId() != client.getId()) continue;
-                owned.add(Map.of("id", p.getId(), "cidr", p.getCidr(), "block", p.getBlockId(), "slot", p.getSlot(), "tunnel", tunnelled.containsKey(p.getId()),
-                        "inbound", tunnelled.containsKey(p.getId()) && tunnelled.get(p.getId()).isInbound(), "gateway", gatewayState(p.getId())));
-            }
-            Map<String, Object> r = new HashMap<>();
-            r.put("id", client.getId());
-            r.put("name", client.getName());
-            r.put("prefixes", owned);
-            r.put("account", accounts.getOrDefault(client.getId(), "none"));
-            r.put("hasAccount", accounts.containsKey(client.getId()));
-            rows.add(r);
-        }
-
-        List<Map<String, Object>> blocks = blockRows(prefixes);
-        Map<String, Object> m = model("clients");
-        m.put("clients", rows);
-        m.put("blocks", blocks);
-        m.put("hasBlock", !blocks.isEmpty());
-        return page("clients.html", m);
     }
 
     @POST(value = "/blocks", name = "blocks.create")
@@ -205,28 +193,11 @@ public class IpamController extends ActionController
         return attempt(here, () -> new Done(ipam.release(number(req.params(":id"), 0)) + " released.", here));
     }
 
-    @POST(value = "/clients", name = "clients.create")
-    @CsrfProtect
-    private Object createClient(Request req, Response res)
-    {
-        return attempt("/clients", () -> {
-            Prefix p = ipam.createClient(req.queryParams("name"), number(req.queryParams("block"), 0));
-            return new Done(p.getLabel() + " created with " + p.getCidr() + ".", "/clients");
-        });
-    }
-
-    @POST(value = "/clients/:id/delete", name = "clients.delete")
-    @CsrfProtect
-    private Object deleteClient(Request req, Response res)
-    {
-        return attempt("/clients", () -> new Done(ipam.deleteClient(number(req.params(":id"), 0)) + " deleted, prefixes released.", "/clients"));
-    }
-
     private List<Map<String, Object>> blockRows(List<Prefix> prefixes)
     {
         List<Map<String, Object>> rows = new ArrayList<>();
         for (Block b : ipam.findBlocks()) {
-            long used = prefixes.stream().filter(p -> p.getBlockId() == b.getId()).count();
+            long used = prefixes.stream().filter(p -> p.getBlockId() == b.getId() && !p.isAddress()).count();
             Map<String, Object> r = new LinkedHashMap<>();
             r.put("id", b.getId());
             r.put("name", b.getName());
@@ -244,15 +215,5 @@ public class IpamController extends ActionController
         Map<String, Object> m = new HashMap<>();
         m.put("nav", nav);
         return m;
-    }
-
-    /**
-     * Whether the client's router is online. What is behind it is the client's business, so it is not shown here.
-     */
-    private String gatewayState(long prefixId)
-    {
-        if (!gateways.isLinked(prefixId)) return "";
-        GatewayService.Report report = gateways.report(prefixId);
-        return report != null && report.fresh() ? "online" : "offline";
     }
 }

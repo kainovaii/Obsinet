@@ -1,0 +1,164 @@
+{% extends "view/layout/front.html" %}
+{% block title %}{{ name }} — Obsinet{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-3 mb-6">
+    <div class="min-w-0">
+        <a href="/clients" class="text-xs text-muted hover:text-ink transition-colors">← Clients</a>
+        <h1 class="text-2xl font-extrabold text-ink tracking-tight mt-2 break-all">{{ name }}</h1>
+        <p class="text-xs text-muted mt-1">Account: {{ account }}</p>
+    </div>
+    <a href="/clients/{{ id }}" class="btn">Refresh</a>
+</div>
+
+{% if clientSuspended %}
+<div class="flex flex-wrap items-center justify-between gap-3 notice mb-4">
+    <span>Suspended. Its tunnels are off, and its keys, addresses and rules are kept.</span>
+    <form method="POST" action="/clients/{{ id }}/suspend">
+        {{ csrf_field() | raw }}
+        <input type="hidden" name="state" value="active">
+        <button type="submit" class="btn btn-primary">Resume</button>
+    </form>
+</div>
+{% endif %}
+
+<div class="flex flex-col lg:flex-row gap-4 items-start text-xs">
+    <div class="w-full min-w-0 lg:flex-1 space-y-4">
+        {% for r in routers %}
+        <section class="panel">
+            <div class="px-5 py-4">
+                {% include "view/partials/client-machine.html" with {"x": r, "kind": "router"} %}
+            </div>
+            {% for d in r.devices %}
+            <div class="ml-5 pl-5 pr-5 py-4 border-t border-l border-line">
+                {% include "view/partials/client-machine.html" with {"x": d, "kind": "device"} %}
+            </div>
+            {% endfor %}
+            <details class="border-t border-line">
+                <summary class="cursor-pointer list-none px-5 py-3 text-ink-3 hover:text-ink font-bold transition-colors">+ Add device</summary>
+                <form method="POST" action="/clients/{{ id }}/machines" class="px-5 pb-5 flex flex-col sm:flex-row gap-3 sm:items-end">
+                    {{ csrf_field() | raw }}
+                    <input type="hidden" name="router" value="{{ r.id }}">
+                    <div class="sm:flex-1">
+                        <label for="device-{{ r.id }}" class="block text-muted mb-1.5">Name</label>
+                        <input id="device-{{ r.id }}" type="text" name="name" required maxlength="48" autocomplete="off" placeholder="my-vps" class="input input-small">
+                    </div>
+                    <div class="sm:flex-1">
+                        <label for="size-{{ r.id }}" class="block text-muted mb-1.5">Size</label>
+                        <select id="size-{{ r.id }}" name="size" class="input input-small">
+                            <option value="address">One address (/128)</option>
+                            <option value="block">Its own block</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Add</button>
+                </form>
+            </details>
+        </section>
+        {% else %}
+        <div class="panel px-6 py-14 text-center text-sm text-ink-3">No router yet</div>
+        {% endfor %}
+
+        <section class="panel">
+            <h2 class="px-5 py-3.5 border-b border-line panel-title">Traffic, last 24 h</h2>
+            {% for t in top %}
+            <a href="/prefixes/{{ t.id }}/traffic" class="block px-5 py-3 border-b border-line last:border-b-0 hover:bg-page transition-colors">
+                <span class="flex flex-wrap justify-between gap-x-4 gap-y-1"><span class="text-ink font-bold break-all">{{ t.name }}</span><span class="text-ink-3">↓ {{ t.down }} &nbsp; ↑ {{ t.up }}</span></span>
+                <span class="chart-bar"><span style="width:{{ t.width }}%"></span></span>
+            </a>
+            {% else %}
+            <div class="px-5 py-4 text-ink-3">No traffic yet.</div>
+            {% endfor %}
+        </section>
+
+        <section class="panel">
+            <h2 class="flex justify-between px-5 py-3.5 border-b border-line panel-title">Latest changes <a href="/jobs" class="text-xs font-normal text-muted hover:text-ink transition-colors">All jobs</a></h2>
+            {% for j in jobs %}
+            <div class="flex justify-between gap-4 px-5 py-3 border-b border-line last:border-b-0"><span class="min-w-0 text-ink-2 break-words">{{ j.title }}</span>{% if j.ok %}<span class="state state-good shrink-0">Done</span>{% else %}<span class="state state-bad shrink-0">Failed</span>{% endif %}</div>
+            {% else %}
+            <div class="px-5 py-4 text-ink-3">Nothing changed on the router yet.</div>
+            {% endfor %}
+        </section>
+    </div>
+
+    <aside class="w-full lg:w-72 lg:shrink-0 space-y-4">
+        <section class="panel p-5">
+            <h2 class="panel-title mb-4">Portal access</h2>
+            <p class="text-ink-3 mb-4 break-words">{% if account == 'invited' %}Invited, not used yet.{% elseif hasAccess %}Signs in as <span class="text-ink font-bold">{{ account }}</span>.{% else %}No account yet.{% endif %}</p>
+            <div class="flex flex-wrap items-start gap-2">
+                <form method="POST" action="/clients/{{ id }}/invite">
+                    {{ csrf_field() | raw }}
+                    <button type="submit" class="btn btn-small">{% if hasAccess %}New invite{% else %}Invite{% endif %}</button>
+                </form>
+                {% if hasAccess %}
+                <details>
+                    <summary class="btn btn-remove btn-small">Remove access</summary>
+                    <form method="POST" action="/clients/{{ id }}/access/remove" class="mt-3">
+                        {{ csrf_field() | raw }}
+                        <p class="text-muted mb-2">The account and any invitation are deleted. Tunnels keep working.</p>
+                        <button type="submit" class="btn btn-danger btn-small">Confirm</button>
+                    </form>
+                </details>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="panel p-5">
+            <h2 class="panel-title mb-4">New router</h2>
+            {% if blocks is not empty %}
+            <form method="POST" action="/clients/{{ id }}/machines" class="space-y-4">
+                {{ csrf_field() | raw }}
+                <div>
+                    <label for="router-name" class="block text-muted mb-1.5">Name</label>
+                    <input id="router-name" type="text" name="name" required maxlength="48" autocomplete="off" placeholder="office" class="input input-small">
+                </div>
+                <div>
+                    <label for="router-block" class="block text-muted mb-1.5">Block</label>
+                    <select id="router-block" name="block" class="input input-small">
+                        {% for b in blocks %}<option value="{{ b.id }}">{{ b.cidr }}</option>{% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary w-full">Add</button>
+                <p class="text-muted">The limits of the portal do not apply here.</p>
+            </form>
+            {% else %}
+            <p class="text-muted">Add a block first.</p>
+            {% endif %}
+        </section>
+
+        <section class="panel p-5">
+            <h2 class="panel-title mb-4">Client</h2>
+            <div class="flex flex-wrap items-start gap-2">
+                <details>
+                    <summary class="btn btn-small">Rename</summary>
+                    <form method="POST" action="/clients/{{ id }}/rename" class="mt-3 flex gap-2">
+                        {{ csrf_field() | raw }}
+                        <input type="text" name="name" required maxlength="48" autocomplete="off" value="{{ name }}" aria-label="New name of the client" class="input input-small">
+                        <button type="submit" class="btn btn-primary btn-small">Save</button>
+                    </form>
+                </details>
+                {% if not clientSuspended %}
+                <details>
+                    <summary class="btn btn-remove btn-small">Suspend</summary>
+                    <form method="POST" action="/clients/{{ id }}/suspend" class="mt-3">
+                        {{ csrf_field() | raw }}
+                        <input type="hidden" name="state" value="suspended">
+                        <p class="text-muted mb-2">All of its tunnels are switched off. Nothing is deleted, and you can resume it at any time.</p>
+                        <button type="submit" class="btn btn-danger btn-small">Confirm suspend</button>
+                    </form>
+                </details>
+                {% endif %}
+                <details>
+                    <summary class="btn btn-remove btn-small">Delete</summary>
+                    <form method="POST" action="/clients/{{ id }}/delete" class="mt-3">
+                        {{ csrf_field() | raw }}
+                        <p class="text-muted mb-2">Cuts all of its tunnels, releases its addresses and deletes its account. This cannot be undone.</p>
+                        <label for="confirm" class="block text-muted mb-1.5">Type <span class="text-ink break-all">{{ name }}</span> to confirm</label>
+                        <input id="confirm" type="text" name="confirm" required autocomplete="off" class="input input-small mb-3">
+                        <button type="submit" class="btn btn-danger btn-small">Delete client</button>
+                    </form>
+                </details>
+            </div>
+        </section>
+    </aside>
+</div>
+{% endblock %}

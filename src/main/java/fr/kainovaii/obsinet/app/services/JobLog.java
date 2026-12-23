@@ -41,6 +41,20 @@ public class JobLog
                 .toList();
     }
 
+    /**
+     * Latest changes made for a client, on any of its machines.
+     */
+    public static List<Job> of(String client, int count)
+    {
+        return latest(Integer.MAX_VALUE).stream().filter(j -> concerns(j.getTitle(), client)).limit(count).toList();
+    }
+
+    static boolean concerns(String title, String client)
+    {
+        String label = title.replaceFirst("^(Create tunnel|New key for|Remove tunnel|Open inbound for|Close inbound for|Suspend|Resume) ", "");
+        return label.equals(client) || label.startsWith(client + " / ");
+    }
+
     private void save(String status)
     {
         DB.withTransaction(() -> {

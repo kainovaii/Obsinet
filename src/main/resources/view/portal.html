@@ -4,74 +4,74 @@
 {% block content %}
 <div class="flex flex-wrap items-end justify-between gap-3 mb-6">
     <div>
-        <h1 class="text-2xl font-bold text-white tracking-tight">My network</h1>
-        <p class="text-xs text-zinc-500 mt-1">Your routers, and the IPv6 prefix each one carries.</p>
+        <h1 class="text-2xl font-extrabold text-ink tracking-tight">My network</h1>
+        <p class="text-xs text-muted mt-1">Your routers, and the IPv6 prefix each one carries.</p>
     </div>
-    <a href="/portal" class="border border-zinc-800 hover:border-zinc-600 text-zinc-400 hover:text-white text-xs px-3.5 py-2 transition-colors">REFRESH</a>
+    <a href="/portal" class="btn">Refresh</a>
 </div>
 
 {% for r in routers %}
-<section class="bg-zinc-950 border border-zinc-900 mb-4 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-zinc-900">
+<section class="panel mb-4 text-xs">
+    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-line">
         <div class="min-w-0">
-            <div class="text-sm font-bold text-white break-all">{{ r.name }}</div>
-            <div class="text-zinc-400 break-all mt-1">{{ r.cidr }}</div>
+            <div class="text-sm font-bold text-ink break-all">{{ r.name }}</div>
+            <div class="text-ink-3 break-all mt-1 addr">{{ r.cidr }}</div>
         </div>
         {% if r.tunnel %}
-        <span class="flex items-center gap-2 text-zinc-300"><span class="w-2 h-2 rounded-full {% if r.state == 'connected' %}bg-emerald-400{% else %}bg-zinc-500{% endif %}"></span>{{ r.state }}</span>
+        {% include "view/partials/state.html" with {"s": r.state} %}
         {% endif %}
     </div>
 
     {% if r.tunnel %}
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-px bg-zinc-900 border-b border-zinc-900">
-        <div class="bg-zinc-950 px-5 py-4"><div class="text-zinc-500 mb-1">Address</div><div class="text-white break-all">{{ r.address }}</div></div>
-        <div class="bg-zinc-950 px-5 py-4"><div class="text-zinc-500 mb-1">Traffic</div><div class="text-white">↓ {{ r.down }} · ↑ {{ r.sent }}</div></div>
-        <div class="bg-zinc-950 px-5 py-4"><div class="text-zinc-500 mb-1">Inbound connections</div><div class="font-bold {% if r.inbound %}text-amber-400{% else %}text-white{% endif %}">{% if r.inbound %}OPEN{% else %}CLOSED{% endif %}</div></div>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-px bg-line border-b border-line">
+        <div class="bg-panel px-5 py-4"><div class="text-muted mb-1">Address</div><div class="text-ink break-all addr">{{ r.address }}</div></div>
+        <div class="bg-panel px-5 py-4"><div class="text-muted mb-1">Traffic</div><div class="text-ink">↓ {{ r.down }} &nbsp; ↑ {{ r.sent }}</div></div>
+        <div class="bg-panel px-5 py-4"><div class="text-muted mb-1">Inbound connections</div><span class="state{% if r.inbound %} state-warn{% endif %}">{% if r.inbound %}Open{% else %}Closed{% endif %}</span></div>
     </div>
     <div class="flex flex-wrap items-start gap-2 px-5 py-4">
-        <a href="/portal/{{ r.id }}/gateway" class="inline-block bg-red-500 hover:bg-red-600 text-black font-bold px-4 py-2 transition-colors">MY ROUTER</a>
-        <a href="/portal/{{ r.id }}/setup" class="inline-block border border-zinc-800 hover:border-zinc-600 text-zinc-300 hover:text-white font-bold px-4 py-2 transition-colors">NEW CONFIG</a>
+        <a href="/portal/{{ r.id }}/gateway" class="btn btn-primary">My router</a>
+        <a href="/portal/{{ r.id }}/setup" class="btn">New config</a>
         {% if r.inbound %}
         <form method="POST" action="/portal/{{ r.id }}/inbound">
             {{ csrf_field() | raw }}
             <input type="hidden" name="state" value="closed">
-            <button type="submit" class="border border-zinc-800 hover:border-zinc-600 text-zinc-300 hover:text-white font-bold px-4 py-2 transition-colors">CLOSE INBOUND</button>
+            <button type="submit" class="btn">Close inbound</button>
         </form>
         {% else %}
         <details>
-            <summary class="cursor-pointer list-none inline-block border border-zinc-800 hover:border-zinc-600 text-zinc-300 hover:text-white font-bold px-4 py-2 transition-colors">OPEN INBOUND</summary>
+            <summary class="btn">Open inbound</summary>
             <form method="POST" action="/portal/{{ r.id }}/inbound" class="mt-3">
                 {{ csrf_field() | raw }}
                 <input type="hidden" name="state" value="open">
-                <p class="text-zinc-500 mb-2">{% if r.linked %}Our side lets everything through. It still only opens the ports you chose.{% else %}The internet can reach every port of this device. Turn on its firewall first.{% endif %}</p>
-                <button type="submit" class="bg-red-500 hover:bg-red-600 text-black font-bold px-4 py-2 transition-colors">CONFIRM OPEN</button>
+                <p class="text-muted mb-2">{% if r.linked %}Our side lets everything through. It still only opens the ports you chose.{% else %}The internet can reach every port of this device. Turn on its firewall first.{% endif %}</p>
+                <button type="submit" class="btn btn-primary">Confirm open</button>
             </form>
         </details>
         {% endif %}
         {% if canRemove %}
         <details>
-            <summary class="cursor-pointer list-none inline-block border border-zinc-800 hover:border-red-500/50 hover:text-red-400 text-zinc-400 font-bold px-4 py-2 transition-colors">REMOVE</summary>
+            <summary class="btn btn-remove">Remove</summary>
             <form method="POST" action="/portal/{{ r.id }}/remove" class="mt-3">
                 {{ csrf_field() | raw }}
-                <p class="text-zinc-500 mb-2">{% if r.devices > 0 %}Remove its client devices first.{% else %}{{ r.name }} is cut off and its addresses can go to someone else.{% endif %}</p>
-                {% if r.devices == 0 %}<button type="submit" class="bg-red-500 hover:bg-red-600 text-black font-bold px-4 py-2 transition-colors">CONFIRM REMOVE</button>{% endif %}
+                <p class="text-muted mb-2">{% if r.devices > 0 %}Remove its client devices first.{% else %}{{ r.name }} is cut off and its addresses can go to someone else.{% endif %}</p>
+                {% if r.devices == 0 %}<button type="submit" class="btn btn-danger">Confirm remove</button>{% endif %}
             </form>
         </details>
         {% endif %}
     </div>
     {% else %}
     <div class="px-5 py-8">
-        <p class="text-zinc-400 mb-4">No tunnel yet. It takes about two minutes to set up.</p>
+        <p class="text-ink-3 mb-4">No tunnel yet. It takes about two minutes to set up.</p>
         <div class="flex flex-wrap gap-2">
-            <a href="/portal/{{ r.id }}/setup" class="inline-block bg-red-500 hover:bg-red-600 text-black font-bold px-4 py-2 transition-colors">GET MY CONFIG</a>
-            <a href="/portal/{{ r.id }}/devices" class="inline-block border border-zinc-800 hover:border-zinc-600 text-zinc-300 hover:text-white font-bold px-4 py-2 transition-colors">CLIENT DEVICES</a>
+            <a href="/portal/{{ r.id }}/setup" class="btn btn-primary">Get my config</a>
+            <a href="/portal/{{ r.id }}/devices" class="btn">Client devices</a>
             {% if canRemove %}
             <details>
-                <summary class="cursor-pointer list-none inline-block border border-zinc-800 hover:border-red-500/50 hover:text-red-400 text-zinc-400 font-bold px-4 py-2 transition-colors">REMOVE</summary>
+                <summary class="btn btn-remove">Remove</summary>
                 <form method="POST" action="/portal/{{ r.id }}/remove" class="mt-3">
                     {{ csrf_field() | raw }}
-                    <p class="text-zinc-500 mb-2">{% if r.devices > 0 %}Remove its client devices first.{% else %}{{ r.name }} is cut off and its addresses can go to someone else.{% endif %}</p>
-                    {% if r.devices == 0 %}<button type="submit" class="bg-red-500 hover:bg-red-600 text-black font-bold px-4 py-2 transition-colors">CONFIRM REMOVE</button>{% endif %}
+                    <p class="text-muted mb-2">{% if r.devices > 0 %}Remove its client devices first.{% else %}{{ r.name }} is cut off and its addresses can go to someone else.{% endif %}</p>
+                    {% if r.devices == 0 %}<button type="submit" class="btn btn-danger">Confirm remove</button>{% endif %}
                 </form>
             </details>
             {% endif %}
@@ -80,24 +80,24 @@
     {% endif %}
 </section>
 {% else %}
-<div class="bg-zinc-950 border border-zinc-900 px-6 py-14 text-center">
-    <div class="text-sm text-zinc-400">No prefix assigned yet</div>
-    <div class="text-xs text-zinc-500 mt-1">It will appear here once your operator assigns one.</div>
+<div class="panel px-6 py-14 text-center">
+    <div class="text-sm text-ink-3">No prefix assigned yet</div>
+    <div class="text-xs text-muted mt-1">It will appear here once your operator assigns one.</div>
 </div>
 {% endfor %}
 
 {% if canAdd %}
 <details class="text-xs">
-    <summary class="cursor-pointer list-none inline-block border border-zinc-800 hover:border-zinc-600 text-zinc-300 hover:text-white font-bold px-4 py-2 transition-colors">+ ADD A ROUTER</summary>
-    <form method="POST" action="/portal/machines" class="bg-zinc-950 border border-zinc-900 p-5 mt-3">
+    <summary class="btn">+ Add a router</summary>
+    <form method="POST" action="/portal/machines" class="panel p-5 mt-3">
         {{ csrf_field() | raw }}
-        <p class="text-zinc-500 mb-3">For another place: an office, a second home. It gets its own prefix. For a VPS or a phone, use the client devices of a router instead.</p>
+        <p class="text-muted mb-3">For another place: an office, a second home. It gets its own prefix. For a VPS or a phone, use the client devices of a router instead.</p>
         <div class="flex flex-wrap items-end gap-3">
             <div class="w-full sm:w-72">
-                <label for="name" class="block text-zinc-500 mb-1.5">Name</label>
-                <input id="name" type="text" name="name" required maxlength="48" autocomplete="off" placeholder="office" class="input" style="font-size:.75rem">
+                <label for="name" class="block text-muted mb-1.5">Name</label>
+                <input id="name" type="text" name="name" required maxlength="48" autocomplete="off" placeholder="office" class="input input-small">
             </div>
-            <button type="submit" class="bg-red-500 hover:bg-red-600 text-black font-bold px-4 py-2.5 transition-colors">ADD</button>
+            <button type="submit" class="btn btn-primary">Add</button>
         </div>
     </form>
 </details>

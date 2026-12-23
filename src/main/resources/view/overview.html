@@ -3,43 +3,62 @@
 
 {% block content %}
 <div class="mb-8">
-    <h1 class="text-2xl font-bold text-white tracking-tight">Overview</h1>
-    <p class="text-xs text-zinc-500 mt-1">Your address plan and the tunnels built on it.</p>
+    <h1 class="text-2xl font-extrabold text-ink tracking-tight">Overview</h1>
+    <p class="text-xs text-muted mt-1">Your address plan and the tunnels built on it.</p>
 </div>
 
-<div class="grid grid-cols-1 sm:grid-cols-4 gap-px bg-zinc-900 border border-zinc-900 mb-8">
-    <div class="bg-zinc-950 px-5 py-4">
-        <p class="text-xs text-zinc-500 uppercase tracking-widest mb-1">Clients</p>
-        <p class="text-lg font-bold text-white">{{ clientCount }}</p>
+<div class="grid grid-cols-1 sm:grid-cols-4 gap-px overflow-hidden bg-line panel-grid mb-8">
+    <div class="bg-panel px-5 py-4">
+        <p class="text-xs text-muted mb-0.5">Clients</p>
+        <p class="text-lg font-bold text-ink">{{ clientCount }}</p>
     </div>
-    <div class="bg-zinc-950 px-5 py-4">
-        <p class="text-xs text-zinc-500 uppercase tracking-widest mb-1">Assigned prefixes</p>
-        <p class="text-lg font-bold text-white">{{ prefixCount }}</p>
+    <div class="bg-panel px-5 py-4">
+        <p class="text-xs text-muted mb-0.5">Assigned prefixes</p>
+        <p class="text-lg font-bold text-ink">{{ prefixCount }}</p>
     </div>
-    <div class="bg-zinc-950 px-5 py-4">
-        <p class="text-xs text-zinc-500 uppercase tracking-widest mb-1">Tunnels</p>
-        <p class="text-lg font-bold text-white">{{ tunnelCount }}</p>
+    <div class="bg-panel px-5 py-4">
+        <p class="text-xs text-muted mb-0.5">Tunnels</p>
+        <p class="text-lg font-bold text-ink">{{ tunnelCount }}</p>
     </div>
-    <div class="bg-zinc-950 px-5 py-4">
-        <p class="text-xs text-zinc-500 uppercase tracking-widest mb-1">Used by infra</p>
-        <p class="text-lg font-bold text-white">{{ infraCount }}</p>
+    <div class="bg-panel px-5 py-4">
+        <p class="text-xs text-muted mb-0.5">Used by infra</p>
+        <p class="text-lg font-bold text-ink">{{ infraCount }}</p>
     </div>
 </div>
 
-<div class="bg-zinc-950 border border-zinc-900">
-    <div class="px-5 py-3 border-b border-zinc-900 text-xs text-zinc-500 uppercase tracking-widest">Blocks</div>
-    {% for b in blocks %}
-    <a href="/prefixes?block={{ b.id }}" class="card-link flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-zinc-900 last:border-b-0 hover:bg-black transition-colors text-xs">
-        <span>
-            <span class="block text-sm font-bold text-white">{{ b.cidr }}</span>
-            <span class="block text-zinc-500 mt-1">{{ b.name }} · split into /{{ b.assignLength }}</span>
+{% if chart is not null %}
+<div class="mb-4">{% include "view/partials/traffic-chart.html" %}</div>
+
+<section class="panel mb-8 text-xs">
+    <div class="px-5 py-3.5 border-b border-line panel-title">Top prefixes, last {{ chart.period }}</div>
+    {% for t in top %}
+    <a href="/prefixes/{{ t.id }}/traffic?range={{ chart.range }}" class="block px-5 py-3 border-b border-line last:border-b-0 hover:bg-page transition-colors">
+        <span class="flex flex-wrap items-baseline justify-between gap-x-4">
+            <span class="font-bold text-ink break-all">{{ t.name }}</span>
+            <span class="text-ink-2">{{ t.total }} <span class="text-muted">&nbsp; ↓ {{ t.down }} &nbsp; ↑ {{ t.up }}</span></span>
         </span>
-        <span class="text-zinc-400">{{ b.used }} / {{ b.slots }} used <span class="card-arrow inline-block text-red-500 ml-2">→</span></span>
+        <span class="chart-bar"><span style="width:{{ t.width }}%"></span></span>
+    </a>
+    {% else %}
+    <div class="px-5 py-4 text-ink-3">No client traffic yet.</div>
+    {% endfor %}
+</section>
+{% endif %}
+
+<div class="panel">
+    <div class="px-5 py-3.5 border-b border-line panel-title">Blocks</div>
+    {% for b in blocks %}
+    <a href="/prefixes?block={{ b.id }}" class="card-link flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-line last:border-b-0 hover:bg-page transition-colors text-xs">
+        <span>
+            <span class="block text-sm font-bold text-ink addr">{{ b.cidr }}</span>
+            <span class="block text-muted mt-1">{{ b.name }}, split into /{{ b.assignLength }}</span>
+        </span>
+        <span class="text-ink-3">{{ b.used }} / {{ b.slots }} used <span class="card-arrow inline-block text-brand ml-2">→</span></span>
     </a>
     {% else %}
     <div class="px-6 py-14 text-center">
-        <div class="text-sm text-zinc-400">No block yet</div>
-        <a href="/prefixes" class="inline-block mt-4 bg-red-500 hover:bg-red-600 text-black text-xs font-bold px-4 py-2 transition-colors">+ ADD BLOCK</a>
+        <div class="text-sm text-ink-3">No block yet</div>
+        <a href="/prefixes" class="btn btn-primary mt-4">+ Add block</a>
     </div>
     {% endfor %}
 </div>

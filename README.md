@@ -30,13 +30,14 @@
 
 - **Blocks** — register any routed IPv6 block and choose how it is split
 - **Prefix map** — every prefix of a block on one grid, free or assigned
-- **Clients** — a new client gets the next free prefix automatically
+- **Clients** — a new client gets the next free prefix automatically, and one page manages its routers, devices, keys and account, or suspends it
 - **Tunnels** — one click creates the WireGuard peer and the route on a MikroTik router, with a QR code for the client
 - **Client portal** — invite a client with a one-time link, it manages its own key and inbound access
 - **Router client** — one command turns a Debian or Ubuntu machine into the router of a prefix (`assets/obsinet.sh`)
-- **Self-service** — a client adds a machine elsewhere and gets a prefix for it, up to `CLIENT_MAX_PREFIXES`
+- **Self-service** — a client adds a machine elsewhere, with one address of its router's network or its own block
 - **My router** — the client sees its routers, the client devices of each one, and opens ports from the portal, each one calls every 30 seconds
 - **Router** — live view of the router: uplink, routes, peers and safety checks
+- **Traffic** — download and upload of the uplink and of every tunnel, over a day, a week or a month
 - **Jobs** — every change sent to the router, step by step
 - **No JavaScript to write** — plain links and forms
 
@@ -56,6 +57,25 @@ java -jar target/Obsinet-1.0.jar
 ```
 
 `.env` and `data.db` are created in the directory you start it from.
+
+### On a server
+
+`scripts/obsinet-admin.sh` runs Obsinet as a service on Debian or Ubuntu. Copy it and the jar there, then:
+
+```bash
+sudo bash obsinet-admin.sh deploy Obsinet-1.0.jar
+```
+
+It installs Java, the service and an `obsinet-admin` command. The same `deploy` updates Obsinet later: it keeps a copy of the database first, and goes back to the previous version if the new one does not start.
+
+| Command | |
+|---|---|
+| `obsinet-admin check` | `.env`, permissions, service and last backup |
+| `obsinet-admin logs` | last errors |
+| `obsinet-admin backup setup IPV4` | encrypted copy to another machine, every night |
+| `obsinet-admin restore FILE.age` | put a backup back |
+
+`lab/upstream.sh` is unrelated to a server: it makes a fake BGP upstream to practise with.
 
 ### Docker
 
@@ -91,6 +111,7 @@ docker compose up -d --build
 | `ENVIRONMENT` | `production`, or `DEV` to work on the code. Any value but `production` shows error details to visitors |
 | `PORT_WEB` | Port of the app, 8889 by default |
 | `SITE_URL` | Public address, used in invitation links and client commands |
+| `TIMEZONE` | Time zone of the traffic charts, the one of the server by default |
 | `ROUTER_URL` | `https://` address of the router |
 | `ROUTER_USER`, `ROUTER_PASSWORD` | The API user created below |
 | `ROUTER_CA` | Path of the certificate authority exported below |
@@ -99,7 +120,8 @@ docker compose up -d --build
 | `TUNNEL_ENDPOINT` | Address of the router that clients connect to, without port |
 | `TUNNEL_MTU` | MTU of the client tunnels |
 | `TUNNEL_DNS` | DNS server given to clients |
-| `CLIENT_MAX_PREFIXES` | Prefixes one client can hold, routers and devices included |
+| `CLIENT_MAX_PREFIXES` | Blocks one client can hold, 1 for a single router |
+| `CLIENT_MAX_DEVICES` | Devices with a single address one client can add inside its blocks |
 
 The first account registered becomes the admin, then registration closes. Clients only join through an invitation.
 
@@ -189,13 +211,23 @@ Clients only need `/portal`, `/invite`, `/login`, `/logout`, `/account` and `/as
 
 Admins cannot sign in through a proxy: use the app's own address, on your local network. For this the proxy must send `X-Forwarded-For` or `X-Real-IP`, and port 8889 must not be reachable from the internet.
 
+## Styles
+
+Pages use Tailwind classes, compiled into `assets/tailwind.css` so nothing is loaded from another site. After using a new class in a template, run this from the project folder, with Node installed:
+
+```bash
+npx tailwindcss@3.4.19 -c tailwind/tailwind.config.js -i tailwind/input.css -o src/main/resources/assets/tailwind.css --minify
+```
+
+The colors of the dark and light themes are the variables at the top of `assets/style.css`.
+
 ## Security
 
 Create the admin account before exposing the app, and keep the client portal behind TLS.
 
 Found a vulnerability? Please write to kainodev@proton.me instead of opening an issue.
 
-Client private keys are never stored: the config is shown for 10 minutes, then forgotten. The router client makes its own key and only sends the public one, with a one-time code. Obsinet can only tell a client router which ports to open, never run a command. What a client has behind its router stays in memory and is only shown to that client. Obsinet only edits router objects carrying its own `obsinet:` comment.
+Client private keys are never stored: the config is shown for 10 minutes, then forgotten. The router client makes its own key and only sends the public one, with a one-time code. Obsinet can only tell a client router which ports to open, never run a command. What a client has behind its router stays in memory and is only shown to that client. Traffic volumes are kept for 40 days, never addresses or destinations, and are erased when the prefix is released. Obsinet only edits router objects carrying its own `obsinet:` comment.
 
 ## License
 

@@ -3,6 +3,7 @@ WORKDIR /app
 COPY pom.xml .
 COPY src ./src
 RUN mvn package -DskipTests
+
 FROM eclipse-temurin:17-jre-alpine
 RUN addgroup -g 1000 obsinet && adduser -D -u 1000 -G obsinet obsinet && mkdir /data && chown obsinet:obsinet /data
 COPY --from=build /app/target/Obsinet-1.0.jar /app/obsinet.jar

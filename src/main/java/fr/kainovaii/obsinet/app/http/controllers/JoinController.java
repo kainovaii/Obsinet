@@ -28,7 +28,7 @@ public class JoinController extends ActionController
         JoinCodes.Entry entry = JoinCodes.take(code);
         if (entry == null) return refuse(res, 403, "This code is wrong, expired or already used. Create a new one in your portal.");
         try {
-            return tunnels.join(entry.clientId(), entry.prefixId(), req.queryParams("key"));
+            return tunnels.join(entry.clientId(), entry.prefixId(), req.queryParams("key"), "yes".equals(req.queryParams("lan")));
         } catch (IllegalArgumentException e) {
             JoinCodes.restore(code, entry);
             return refuse(res, 400, e.getMessage());

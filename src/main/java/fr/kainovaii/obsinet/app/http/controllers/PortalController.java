@@ -15,6 +15,7 @@ import fr.kainovaii.obsinet.app.router.RouterMonitor;
 import fr.kainovaii.obsinet.app.security.Visitor;
 import fr.kainovaii.obsinet.app.services.GatewayService;
 import fr.kainovaii.obsinet.app.services.IpamService;
+import fr.kainovaii.obsinet.app.services.TrafficService;
 import fr.kainovaii.obsinet.app.services.TunnelService;
 import fr.kainovaii.obsinet.app.wireguard.ConfigVault;
 import fr.kainovaii.obsinet.app.wireguard.JoinCodes;
@@ -29,6 +30,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongFunction;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -45,6 +47,7 @@ public class PortalController extends ActionController
     private final IpamService ipam = new IpamService();
     private final TunnelService tunnels = new TunnelService();
     private final GatewayService gateways = new GatewayService();
+    private final TrafficService traffic = new TrafficService();
 
     /**
      * Home of a client: its routers. Everything else is in the client devices tab of one of them.
@@ -63,7 +66,7 @@ public class PortalController extends ActionController
         Map<String, Object> m = new HashMap<>();
         m.put("nav", "portal");
         m.put("routers", routers);
-        m.put("canAdd", !mine.isEmpty() && mine.size() < maxPrefixes());
+        m.put("canAdd", !mine.isEmpty() && IpamService.blocksOf(mine) < maxPrefixes());
         m.put("canRemove", routers.size() > 1);
         return page("portal.html", m);
     }
@@ -82,8 +85,9 @@ public class PortalController extends ActionController
         m.put("nav", "portal");
         m.put("tab", "devices");
         m.put("devices", devicesOf(id, mine).stream().map(this::prefixModel).toList());
-        m.put("canAdd", mine.size() < maxPrefixes());
-        m.put("max", maxPrefixes());
+        m.put("canAddress", mine.size() - IpamService.blocksOf(mine) < maxDevices());
+        m.put("canBlock", IpamService.blocksOf(mine) < maxPrefixes());
+        m.put("blockSize", Cidr6.parse(router.getCidr()).length());
         return page("devices.html", m);
     }
 
@@ -111,7 +115,7 @@ public class PortalController extends ActionController
     }
 
     /**
-     * Takes the next free prefix, for a client device when "router" is given, else for one more router.
+     * Adds a client device when "router" is given, with one address or its own block, else one more router.
      */
     @POST(value = "/portal/machines", name = "portal.machines.add")
     @CsrfProtect
@@ -120,8 +124,11 @@ public class PortalController extends ActionController
         long router = number(req.queryParams("router"), 0);
         boolean known = mine().stream().anyMatch(p -> p.getId() == router);
         return attempt(known ? "/portal/" + router + "/devices" : "/portal", () -> {
-            Prefix prefix = ipam.addMachine(clientId(), router, req.queryParams("name"), maxPrefixes());
-            return new Done(prefix.getCidr() + " is yours.", "/portal/" + prefix.getId() + "/setup");
+            boolean address = router != 0 && !"block".equals(req.queryParams("size"));
+            Prefix prefix = address
+                    ? ipam.addDevice(clientId(), router, req.queryParams("name"), maxDevices())
+                    : ipam.addMachine(clientId(), router, req.queryParams("name"), maxPrefixes());
+            return new Done((address ? Cidr6.parse(prefix.getCidr()).host() : prefix.getCidr()) + " is yours.", "/portal/" + prefix.getId() + "/setup");
         });
     }
 
@@ -136,7 +143,7 @@ public class PortalController extends ActionController
             List<Prefix> mine = mine();
             long parent = parent(id);
             if (parent == 0 && !devicesOf(id, mine).isEmpty()) throw new IllegalArgumentException("Remove its client devices first.");
-            if (mine.size() < 2) throw new IllegalArgumentException("This is your only router, it cannot be removed.");
+            if (parent == 0 && mine.size() < 2) throw new IllegalArgumentException("This is your only router, it cannot be removed.");
             if (tunnels.findAll().stream().anyMatch(t -> t.getPrefixId() == id)) tunnels.remove(id);
             return new Done(ipam.release(id) + " removed.", parent == 0 ? "/portal" : "/portal/" + parent + "/devices");
         });
@@ -157,6 +164,7 @@ public class PortalController extends ActionController
         m.put("cidr", prefix.getCidr());
         m.put("name", IpamService.machineName(prefix));
         m.put("back", home(id));
+        m.put("single", prefix.isAddress());
         m.put("replaces", tunnels.findAll().stream().anyMatch(t -> t.getPrefixId() == id));
         return page("setup.html", m);
     }
@@ -172,7 +180,7 @@ public class PortalController extends ActionController
             long id = number(req.params(":id"), 0);
             if (mine().stream().noneMatch(p -> p.getId() == id)) throw new IllegalArgumentException("Prefix not found.");
             JoinCodes.create(clientId(), id);
-            return new Done("Code ready.", "/portal/" + id + "/router?on=" + place(req));
+            return new Done("Code ready.", "/portal/" + id + "/router?on=" + (isAddress(id) ? "machine" : place(req)));
         });
     }
 
@@ -190,7 +198,7 @@ public class PortalController extends ActionController
         m.put("cidr", prefix.getCidr());
         m.put("found", code != null);
         m.put("code", code == null ? "" : code);
-        m.put("on", place(req));
+        m.put("on", prefix.isAddress() ? "machine" : place(req));
         m.put("site", EnvConfig.get("SITE_URL").replaceAll("/+$", ""));
         return page("client.html", m);
     }
@@ -222,6 +230,8 @@ public class PortalController extends ActionController
         m.put("local", report == null ? List.of() : report.local());
         m.put("ports", ports);
         m.put("tab", "router");
+        if (Boolean.TRUE.equals(m.get("tunnel"))) m.put("chart", traffic.chart(id, req.queryParams("range")));
+        m.put("chartUrl", "/portal/" + id + "/gateway");
         m.put("router", parent(id) == 0);
         m.put("parent", parent(id));
         return page("gateway.html", m);
@@ -237,13 +247,13 @@ public class PortalController extends ActionController
         RouterMonitor.Link link = tunnel == null ? RouterMonitor.Link.UNKNOWN : RouterMonitor.link(TunnelService.tag(prefix));
         GatewayService.Report report = gateways.report(id);
         boolean linked = tunnel != null && gateways.isLinked(id);
-        boolean single = !linked || report != null && report.lan().equals("none");
+        boolean single = prefix.isAddress() || !linked || report != null && report.lan().equals("none");
 
         Map<String, Object> m = new HashMap<>();
         m.put("id", id);
         m.put("name", IpamService.machineName(prefix));
         m.put("cidr", prefix.getCidr());
-        m.put("address", Cidr6.parse(prefix.getCidr()).address(1));
+        m.put("address", Cidr6.parse(prefix.getCidr()).host());
         m.put("tunnel", tunnel != null);
         m.put("linked", linked);
         m.put("single", single);
@@ -318,7 +328,7 @@ public class PortalController extends ActionController
             r.put("state", link.state());
             r.put("down", link.received());
             r.put("sent", link.sent());
-            r.put("inside", inside(address, p.getCidr()));
+            r.put("inside", inside(address, p.getCidr()) && mine().stream().noneMatch(d -> d.isAddress() && !d.getId().equals(p.getId()) && inside(address, d.getCidr())));
             rows.add(r);
         }
         Map<String, Object> m = new HashMap<>();
@@ -336,6 +346,32 @@ public class PortalController extends ActionController
     protected String routerMessage(RouterException e)
     {
         return "The network could not apply this change. Nothing was modified, try again later.";
+    }
+
+    /**
+     * A suspended client still sees its pages, but changes nothing.
+     */
+    @Override
+    protected Object attempt(String onError, Supplier<Done> action)
+    {
+        return super.attempt(onError, () -> {
+            if (isSuspended()) throw new IllegalArgumentException("Your network is suspended, nothing can be changed.");
+            return action.get();
+        });
+    }
+
+    @Override
+    protected String page(String template, Map<String, Object> model)
+    {
+        Map<String, Object> m = new HashMap<>(model);
+        m.put("suspended", isSuspended());
+        return super.page(template, m);
+    }
+
+    private boolean isSuspended()
+    {
+        long clientId = clientId();
+        return ipam.findClients().stream().anyMatch(c -> c.getId() == clientId && c.isSuspended());
     }
 
     private Object change(Request req, LongFunction<Done> action)
@@ -392,6 +428,10 @@ public class PortalController extends ActionController
      * "machine" for a single Linux machine, "router" for one that shares the prefix.
      */
     private static String place(Request req) { return "machine".equals(req.queryParams("on")) ? "machine" : "router"; }
+
+    private boolean isAddress(long id) { return mine().stream().anyMatch(p -> p.getId() == id && p.isAddress()); }
+
+    private static int maxDevices() { return (int) Math.max(0, number(RouterMonitor.setting("CLIENT_MAX_DEVICES", "20"), 20)); }
 
     private static int maxPrefixes() { return (int) Math.max(1, number(RouterMonitor.setting("CLIENT_MAX_PREFIXES", "5"), 5)); }
 

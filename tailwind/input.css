@@ -1,0 +1,61 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+    /* Panels hold content, their first and last rows follow the corners. */
+    .panel { @apply bg-panel border border-line; border-radius: 10px; }
+    .panel > :first-child { border-top-left-radius: 9px; border-top-right-radius: 9px; }
+    .panel > :last-child { border-bottom-left-radius: 9px; border-bottom-right-radius: 9px; }
+    .panel-grid { @apply border border-line; border-radius: 10px; }
+    .panel-title { @apply text-sm text-ink; font-weight: 650; }
+
+    /* Buttons. "primary" goes forward, "danger" cuts or deletes. */
+    .btn {
+        @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer select-none bg-panel text-ink-2 border border-line-strong text-xs px-4 py-2 transition-colors;
+        border-radius: 6px;
+        font-weight: 600;
+        list-style: none;
+    }
+    .btn::-webkit-details-marker { display: none; }
+    .btn:hover { @apply bg-page border-line-hover text-ink; }
+    .btn-small { @apply px-3 py-1.5; }
+    .btn-primary { @apply bg-accent border-accent text-on-accent; }
+    .btn-primary:hover { @apply bg-accent-hover border-accent-hover text-on-accent; }
+    .btn-danger, .btn-remove:hover { @apply border-bad text-bad; }
+    .btn-danger:hover { @apply bg-bad border-bad text-panel; }
+
+    /* State of something, as a colored label. */
+    .state {
+        @apply inline-flex items-center gap-1.5 whitespace-nowrap text-ink-3;
+        padding: 1px 9px 1px 8px;
+        border-radius: 99px;
+        background: rgb(var(--dot) / 0.16);
+        font-weight: 600;
+        font-size: 0.78125rem;
+        line-height: 1.25rem;
+    }
+    .state::before { content: ''; width: 6px; height: 6px; border-radius: 99px; background: rgb(var(--dot)); }
+    .state-good { @apply text-good; background: rgb(var(--good) / 0.12); }
+    .state-good::before { background: rgb(var(--good-dot)); }
+    .state-warn { @apply text-warn; background: rgb(var(--warn) / 0.12); }
+    .state-warn::before { background: rgb(var(--warn-line)); }
+    .state-bad { @apply text-bad; background: rgb(var(--bad) / 0.12); }
+    .state-bad::before { background: rgb(var(--bad)); }
+
+    /* Something the reader must notice. */
+    .notice { @apply px-4 py-3 text-xs text-warn border; border-color: rgb(var(--warn-line) / 0.5); background: rgb(var(--warn-line) / 0.1); border-radius: 8px; }
+    .notice-bad { @apply text-bad; border-color: rgb(var(--bad) / 0.5); background: rgb(var(--bad) / 0.1); }
+
+    /* Addresses, ports and commands: the only text where telling b from 8 matters. */
+    .addr { font-family: 'JetBrains Mono', monospace; font-size: 0.94em; letter-spacing: -0.01em; }
+
+    .nav-link { @apply text-xs text-ink-3 whitespace-nowrap transition-colors; padding: 0.4rem 0.75rem; border-radius: 6px; font-weight: 600; }
+    @media (max-width: 639px) { nav .nav-link { padding-left: 0.6rem; padding-right: 0.6rem; } }
+    .nav-link:hover { @apply text-ink; }
+    .nav-link-active, .nav-link-active:hover { @apply text-ink; background: rgb(var(--accent) / 0.45); }
+
+    .tab { @apply pb-3 border-b-2 border-transparent text-muted transition-colors; font-weight: 600; }
+    .tab:hover { @apply text-ink; }
+    .tab-active { @apply border-accent text-ink; }
+}

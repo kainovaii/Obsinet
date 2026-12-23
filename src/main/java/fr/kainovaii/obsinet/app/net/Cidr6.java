@@ -22,7 +22,7 @@ public final class Cidr6
     }
 
     /**
-     * Parses "2a11:6c7:1b00:dc00::/56".
+     * Parses "2001:db8:1b00:dc00::/56".
      *
      * @throws IllegalArgumentException with a user-facing message on invalid input
      */
@@ -62,6 +62,18 @@ public final class Cidr6
     }
 
     public int length() { return length; }
+
+    public boolean isSingleAddress() { return length == BITS; }
+
+    /**
+     * First address a machine can use: the address itself, or the one after the start of a network.
+     */
+    public String host() { return address(isSingleAddress() ? 0 : 1); }
+
+    /**
+     * True when every address of the other prefix is in this one.
+     */
+    public boolean contains(Cidr6 other) { return length <= other.length && overlaps(other); }
 
     /**
      * Index of the child of the given length that holds the other prefix, or -1 when it is not inside a single one.

@@ -113,6 +113,21 @@ public class AccessService
     }
 
     /**
+     * Deletes the account of a client and its pending invitation.
+     */
+    public void revoke(long clientId)
+    {
+        write(() -> {
+            User account = users.findByClient(clientId);
+            Invite invite = invites.findByClient(clientId);
+            if (account == null && invite == null) throw new IllegalArgumentException("This client has no access.");
+            if (account != null) account.delete();
+            if (invite != null) invite.delete();
+            return null;
+        });
+    }
+
+    /**
      * What to show next to each client: its username, "invited", or nothing.
      */
     public Map<Long, String> summary()

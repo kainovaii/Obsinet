@@ -38,6 +38,7 @@ public class InviteController extends ActionController
         String site = EnvConfig.get("SITE_URL").replaceAll("/+$", "");
         Map<String, Object> m = new HashMap<>();
         m.put("nav", "clients");
+        m.put("clientId", number(req.params(":id"), 0));
         m.put("name", access.invitedName(token));
         m.put("link", site + "/invite/" + token);
         m.put("local", site.isEmpty() || site.contains("localhost") || site.contains("127.0.0.1"));

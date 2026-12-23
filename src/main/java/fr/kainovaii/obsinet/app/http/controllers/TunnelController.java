@@ -6,6 +6,7 @@ import com.obsidian.core.routing.methods.POST;
 import com.obsidian.core.security.csrf.annotations.CsrfProtect;
 import com.obsidian.core.security.role.HasRole;
 import fr.kainovaii.obsinet.app.models.Job;
+import fr.kainovaii.obsinet.app.services.IpamService;
 import fr.kainovaii.obsinet.app.services.JobLog;
 import fr.kainovaii.obsinet.app.services.TunnelService;
 import fr.kainovaii.obsinet.app.wireguard.ConfigVault;
@@ -23,26 +24,27 @@ import java.util.Map;
 public class TunnelController extends ActionController
 {
     private final TunnelService tunnels = new TunnelService();
+    private final IpamService ipam = new IpamService();
 
     @POST(value = "/prefixes/:id/tunnel", name = "tunnels.create")
     @CsrfProtect
     private Object create(Request req, Response res)
     {
-        return attempt("/clients", () -> new Done("Tunnel created.", "/tunnels/" + tunnels.create(number(req.params(":id"), 0))));
+        return attempt(home(req), () -> new Done("Tunnel created.", "/tunnels/" + tunnels.create(number(req.params(":id"), 0))));
     }
 
     @POST(value = "/prefixes/:id/tunnel/key", name = "tunnels.key")
     @CsrfProtect
     private Object newKey(Request req, Response res)
     {
-        return attempt("/clients", () -> new Done("New key active.", "/tunnels/" + tunnels.newKey(number(req.params(":id"), 0))));
+        return attempt(home(req), () -> new Done("New key active.", "/tunnels/" + tunnels.newKey(number(req.params(":id"), 0))));
     }
 
     @POST(value = "/prefixes/:id/tunnel/delete", name = "tunnels.delete")
     @CsrfProtect
     private Object delete(Request req, Response res)
     {
-        return attempt("/clients", () -> new Done("Tunnel of " + tunnels.remove(number(req.params(":id"), 0)) + " removed.", "/clients"));
+        return attempt(home(req), () -> new Done("Tunnel of " + tunnels.remove(number(req.params(":id"), 0)) + " removed.", home(req)));
     }
 
     @POST(value = "/prefixes/:id/inbound", name = "tunnels.inbound")
@@ -50,13 +52,20 @@ public class TunnelController extends ActionController
     private Object inbound(Request req, Response res)
     {
         boolean open = "open".equals(req.queryParams("state"));
-        return attempt("/clients", () -> new Done("Inbound " + (open ? "open" : "closed") + " for " + tunnels.setInbound(number(req.params(":id"), 0), open) + ".", "/clients"));
+        return attempt(home(req), () -> new Done("Inbound " + (open ? "open" : "closed") + " for " + tunnels.setInbound(number(req.params(":id"), 0), open) + ".", home(req)));
     }
 
     @GET(value = "/tunnels/:token", name = "tunnels.config")
     private Object config(Request req, Response res)
     {
-        return page("tunnel.html", configModel(res, ConfigVault.find(req.params(":token")), "all", "clients", "/clients"));
+        ConfigVault.Entry entry = ConfigVault.find(req.params(":token"));
+        return page("tunnel.html", configModel(res, entry, "all", "clients", entry == null ? "/clients" : "/clients/" + entry.clientId()));
+    }
+
+    private String home(Request req)
+    {
+        long client = ipam.clientOf(number(req.params(":id"), 0));
+        return client == 0 ? "/clients" : "/clients/" + client;
     }
 
     /**

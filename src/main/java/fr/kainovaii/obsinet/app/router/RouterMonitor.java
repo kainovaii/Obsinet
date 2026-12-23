@@ -2,6 +2,7 @@ package fr.kainovaii.obsinet.app.router;
 
 import fr.kainovaii.obsinet.app.config.EnvConfig;
 import fr.kainovaii.obsinet.app.models.Block;
+import fr.kainovaii.obsinet.app.models.Client;
 import fr.kainovaii.obsinet.app.models.Prefix;
 import fr.kainovaii.obsinet.app.models.Tunnel;
 import fr.kainovaii.obsinet.app.services.ImportService;
@@ -123,7 +124,7 @@ public final class RouterMonitor
         List<Prefix> prefixes = ipam.findPrefixes();
         List<RouterReport.Check> checks = RouterReport.checks(uplink, blocks.stream().map(Block::getCidr).toList(), peers, routes, filters);
         boolean hasClients = client.get("/interface/wireguard").stream().anyMatch(i -> clients.equals(i.get("name")));
-        if (hasClients) checks.addAll(RouterReport.clientChecks(uplink, clients, tunnelNames(prefixes), openTags(prefixes), peers, routes, filters));
+        if (hasClients) checks.addAll(RouterReport.clientChecks(uplink, clients, tunnelNames(prefixes), openTags(prefixes), suspendedTags(ipam, prefixes), peers, routes, filters));
 
         m.put("hasClients", hasClients);
         m.put("clientInterface", clients);
@@ -138,7 +139,7 @@ public final class RouterMonitor
             String tag = p.getOrDefault("comment", "");
             if (!tag.startsWith("obsinet:")) continue;
             long age = RouterReport.seconds(p.get("last-handshake"));
-            String state = age < 0 ? "never connected" : age <= RouterReport.HANDSHAKE_LIMIT ? "connected" : "offline";
+            String state = RouterReport.flag(p, "disabled") ? "suspended" : age < 0 ? "never connected" : age <= RouterReport.HANDSHAKE_LIMIT ? "connected" : "offline";
             links.put(tag, new Link(state, RouterReport.bytes(p.get("tx")), RouterReport.bytes(p.get("rx"))));
         }
         m.put("links", links);
@@ -161,6 +162,12 @@ public final class RouterMonitor
     {
         Set<Long> open = new TunnelService().findAll().stream().filter(Tunnel::isInbound).map(Tunnel::getPrefixId).collect(Collectors.toSet());
         return prefixes.stream().filter(p -> open.contains(p.getId())).map(TunnelService::tag).collect(Collectors.toSet());
+    }
+
+    private static Set<String> suspendedTags(IpamService ipam, List<Prefix> prefixes)
+    {
+        Set<Long> suspended = ipam.findClients().stream().filter(Client::isSuspended).map(Client::getId).collect(Collectors.toSet());
+        return prefixes.stream().filter(p -> !p.isInfra() && suspended.contains(p.getClientId())).map(TunnelService::tag).collect(Collectors.toSet());
     }
 
     private static List<Map<String, Object>> peerRows(List<Map<String, String>> peers)

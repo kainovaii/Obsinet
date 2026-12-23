@@ -4,6 +4,7 @@ import com.obsidian.core.http.RequestContext;
 import com.obsidian.core.http.ResponseContext;
 import com.obsidian.core.http.controller.BaseController;
 import com.obsidian.core.security.auth.Auth;
+import fr.kainovaii.obsinet.app.http.AssetVersion;
 import fr.kainovaii.obsinet.app.models.User;
 import fr.kainovaii.obsinet.app.router.RouterException;
 import spark.Session;
@@ -34,6 +35,9 @@ public abstract class ActionController extends BaseController
                 ? Map.of("username", "", "role", "")
                 : Map.of("username", user.getUsername(), "role", user.getRole()));
         m.put("flashes", takeMessages());
+        m.put("assets", AssetVersion.get());
+        m.put("theme", ThemeController.current(RequestContext.get()));
+        m.put("here", ThemeController.here(RequestContext.get()));
         return render(template, m);
     }
 

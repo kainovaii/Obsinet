@@ -1,61 +1,67 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="{{ theme }}">
 <head>
     <meta charset="UTF-8">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Obsinet{% endblock %}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="/assets/style.css">
+    <link rel="stylesheet" href="/assets/style.css?v={{ assets }}">
+    <link rel="stylesheet" href="/assets/chart.css?v={{ assets }}">
+    <link rel="stylesheet" href="/assets/tailwind.css?v={{ assets }}">
 </head>
-<body class="bg-black text-zinc-300 min-h-screen flex flex-col justify-between px-6">
-<div class="w-full max-w-6xl mx-auto pt-8">
-    <header class="flex flex-wrap items-center justify-between gap-4 pb-8 mb-10 border-b border-zinc-900">
-        <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <a href="/" class="text-xl font-bold text-white tracking-tight">
-                Obsinet_<span class="text-red-500 animate-blink">|</span>
+<body class="bg-page text-ink-2 min-h-screen flex flex-col justify-between px-6">
+<div class="w-full max-w-6xl mx-auto">
+    <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3.5 mb-9">
+        <div class="contents sm:flex sm:items-center sm:gap-x-6">
+            <a href="/" class="text-lg font-extrabold text-ink">
+                Obsinet<span class="text-brand">_</span>
             </a>
             {% if isLogged %}
-            <nav class="flex items-center gap-4 text-xs">
+            <nav class="order-last sm:order-none w-full sm:w-auto flex items-center sm:gap-1 -mx-2.5 sm:mx-0 overflow-x-auto">
                 {% if loggedUser.role == "ADMIN" %}
-                <a href="/" class="{% if nav == 'overview' %}text-white{% else %}text-zinc-400 hover:text-white{% endif %} transition-colors uppercase tracking-widest">Overview</a>
-                <a href="/prefixes" class="{% if nav == 'prefixes' %}text-white{% else %}text-zinc-400 hover:text-white{% endif %} transition-colors uppercase tracking-widest">Prefixes</a>
-                <a href="/clients" class="{% if nav == 'clients' %}text-white{% else %}text-zinc-400 hover:text-white{% endif %} transition-colors uppercase tracking-widest">Clients</a>
-                <a href="/router" class="{% if nav == 'router' %}text-white{% else %}text-zinc-400 hover:text-white{% endif %} transition-colors uppercase tracking-widest">Router</a>
-                <a href="/jobs" class="{% if nav == 'jobs' %}text-white{% else %}text-zinc-400 hover:text-white{% endif %} transition-colors uppercase tracking-widest">Jobs</a>
+                <a href="/" class="nav-link{% if nav == 'overview' %} nav-link-active{% endif %}">Overview</a>
+                <a href="/prefixes" class="nav-link{% if nav == 'prefixes' %} nav-link-active{% endif %}">Prefixes</a>
+                <a href="/clients" class="nav-link{% if nav == 'clients' %} nav-link-active{% endif %}">Clients</a>
+                <a href="/router" class="nav-link{% if nav == 'router' %} nav-link-active{% endif %}">Router</a>
+                <a href="/jobs" class="nav-link{% if nav == 'jobs' %} nav-link-active{% endif %}">Jobs</a>
                 {% else %}
-                <a href="/portal" class="{% if nav == 'portal' %}text-white{% else %}text-zinc-400 hover:text-white{% endif %} transition-colors uppercase tracking-widest">My network</a>
-                <a href="/portal/check" class="{% if nav == 'check' %}text-white{% else %}text-zinc-400 hover:text-white{% endif %} transition-colors uppercase tracking-widest">Is it working?</a>
+                <a href="/portal" class="nav-link{% if nav == 'portal' %} nav-link-active{% endif %}">My network</a>
+                <a href="/portal/check" class="nav-link{% if nav == 'check' %} nav-link-active{% endif %}">Is it working?</a>
                 {% endif %}
             </nav>
             {% endif %}
         </div>
         {% if isLogged %}
-        <div class="relative group text-[12px]">
-            <button type="button" class="flex items-center gap-2 border border-zinc-800 group-hover:border-zinc-600 text-zinc-400 group-hover:text-white px-3 py-1.5 transition-colors tracking-wide">
-                <span class="font-mono">
-                    {% if loggedUser.role == "ADMIN" %}
-                   <span>♛ </span>
-                    {% endif %}
-                    {{ loggedUser.username }}
-                </span>
-                <span class="text-zinc-500">▾</span>
+        <div class="relative group text-xs -mr-3">
+            <button type="button" class="nav-link flex items-center gap-2">
+                {{ loggedUser.username }}{% if loggedUser.role == "ADMIN" %} <span class="text-muted">Admin</span>{% endif %}
+                <span class="text-muted">▾</span>
             </button>
-            <div class="hidden group-hover:block group-focus-within:block absolute left-0 sm:left-auto sm:right-0 pt-2 w-48 z-50">
-                <div class="bg-zinc-950 border border-zinc-900 shadow-xl">
-                    <a data-flow="false" href="/account" class="block px-4 py-2.5 text-zinc-400 hover:text-white hover:bg-black transition-colors">Account</a>
-                    <a data-flow="false" href="/logout" class="block px-4 py-2.5 border-t border-zinc-900 text-red-400 hover:bg-red-500 hover:text-black transition-colors">Sign out →</a>
+            <div class="hidden group-hover:block group-focus-within:block absolute right-0 pt-2 w-48 z-50">
+                <div class="panel shadow-xl overflow-hidden">
+                    <a data-flow="false" href="/account" class="block px-4 py-2.5 text-ink-3 hover:text-ink hover:bg-page transition-colors">Account</a>
+                    <a data-flow="false" href="/logout" class="block px-4 py-2.5 border-t border-line text-bad hover:bg-page transition-colors">Sign out</a>
                 </div>
             </div>
         </div>
         {% endif %}
     </header>
     <main>
+        {% if suspended is not null and suspended %}
+        <div class="notice mb-6">Your network is suspended. Nothing is lost: it works again as soon as your operator resumes it.</div>
+        {% endif %}
         {% block content %}{% endblock %}
     </main>
 </div>
-<footer class="w-full max-w-4xl mx-auto py-8 mt-16 text-center text-xs text-zinc-800">
-    © 2026 KainoVaii — MIT License
+<footer class="w-full max-w-4xl mx-auto py-8 mt-16 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-muted">
+    <span>© 2026 KainoVaii — MIT License</span>
+    {% if here is not empty %}
+    <form method="POST" action="/account/theme">
+        {{ csrf_field() | raw }}
+        <input type="hidden" name="back" value="{{ here }}">
+        <button type="submit" name="theme" value="{% if theme == 'light' %}dark{% else %}light{% endif %}" class="underline hover:text-ink transition-colors">{% if theme == 'light' %}Dark mode{% else %}Light mode{% endif %}</button>
+    </form>
+    {% endif %}
 </footer>
 {{ flash() | raw }}
 </body>

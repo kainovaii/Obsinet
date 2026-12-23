@@ -1,40 +1,104 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+@font-face { font-family: 'Manrope'; font-weight: 200 800; font-display: swap; src: url('/assets/fonts/manrope.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 400; font-display: swap; src: url('/assets/fonts/jetbrains-mono-400.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 700; font-display: swap; src: url('/assets/fonts/jetbrains-mono-700.woff2') format('woff2'); }
 
-* { font-family: 'JetBrains Mono', monospace; }
-
-body {
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.05'/%3E%3C/svg%3E");
+/* Themes. Every text color keeps a contrast of at least 4.5 on "page" and "panel". */
+:root, header {
+    color-scheme: dark;
+    --page: 11 17 30;
+    --panel: 17 24 41;
+    --line: 31 41 64;
+    --line-strong: 52 66 98;
+    --line-hover: 92 112 154;
+    --dot: 118 134 168;
+    --fill: 142 158 190;
+    --ink: 241 245 253;
+    --ink-2: 206 216 234;
+    --ink-3: 164 177 204;
+    --muted: 138 152 184;
+    --brand: 92 162 255;
+    --accent: 0 104 242;
+    --accent-hover: 0 86 208;
+    --on-accent: 255 255 255;
+    --good: 0 208 132;
+    --good-dot: 0 208 132;
+    --warn: 255 182 56;
+    --warn-line: 255 166 20;
+    --bad: 255 122 122;
 }
 
-/* Animations */
-@keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
-@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+[data-theme="light"] {
+    color-scheme: light;
+    --page: 231 238 248;
+    --panel: 255 255 255;
+    --line: 217 226 240;
+    --line-strong: 180 195 218;
+    --line-hover: 104 126 164;
+    --dot: 138 152 176;
+    --fill: 138 152 176;
+    --ink: 10 18 38;
+    --ink-2: 38 52 82;
+    --ink-3: 58 74 106;
+    --muted: 78 94 126;
+    --brand: 0 88 214;
+    --accent: 0 98 235;
+    --accent-hover: 0 78 196;
+    --on-accent: 255 255 255;
+    --good: 0 108 70;
+    --good-dot: 0 190 120;
+    --warn: 142 64 0;
+    --warn-line: 240 150 20;
+    --bad: 184 22 32;
+}
 
-.animate-pulse-dot { animation: pulse-dot 1.5s ease-in-out infinite; }
-.animate-blink { animation: blink 1s step-end infinite; }
+body { font-family: 'Manrope', system-ui, sans-serif; }
 
-/* Arrow hover on parent */
-.card-link:hover .card-arrow { transform: translateX(4px); }
+/* The header is dark in both themes, across the whole window. */
+header {
+    background: rgb(8 13 23);
+    border-image: linear-gradient(to top, rgb(var(--line)) 1px, rgb(8 13 23) 1px) fill 0 / 0 / 0 100vw;
+}
+
+pre { font-family: 'JetBrains Mono', monospace; font-size: 0.8125rem; line-height: 1.6; border-radius: 6px; }
+
 .card-arrow { transition: transform 0.2s; }
+.card-link:hover .card-arrow { transform: translateX(3px); }
 
-/* Input */
 .input {
     width: 100%;
-    background: transparent;
-    border: 1px solid #27272a;
-    color: #d4d4d8;
-    padding: 0.6rem 0.75rem;
-    font-size: 0.875rem;
-    font-family: 'JetBrains Mono', monospace;
+    background: rgb(var(--page));
+    border: 1px solid rgb(var(--line-strong));
+    border-radius: 6px;
+    color: rgb(var(--ink));
+    padding: 0.55rem 0.75rem;
+    font-size: 0.9375rem;
     outline: none;
-    transition: border-color 0.2s, color 0.2s;
+    transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-.input:focus {
-    border-color: #ef4444;
-    color: #fff;
+[data-theme="light"] .input { background: rgb(247 250 255); }
+.input:focus { border-color: rgb(var(--accent)); box-shadow: 0 0 0 3px rgb(var(--accent) / 0.25); }
+.input::placeholder { color: rgb(var(--muted)); opacity: 0.75; }
+.input-small { font-size: 0.84375rem; }
+
+input[type="radio"] { accent-color: rgb(var(--accent)); }
+
+:focus-visible { outline: 2px solid rgb(var(--brand)); outline-offset: 2px; }
+
+/* Messages after an action, over the framework's own style. */
+body .flash-notification {
+    padding: 0.8rem 1.1rem;
+    border: 1px solid rgb(var(--line-strong));
+    border-left: 3px solid rgb(var(--good-dot));
+    border-radius: 8px;
+    background: rgb(var(--panel));
+    box-shadow: 0 12px 32px rgb(4 10 24 / 0.28);
+    color: rgb(var(--ink));
+    font: 600 0.875rem/1.4 'Manrope', sans-serif;
 }
 
-.input::placeholder {
-    color: #3f3f46;
-}
+body .flash-success svg { color: rgb(var(--good-dot)); }
+body .flash-error { border-left-color: rgb(var(--bad)); }
+body .flash-error svg { color: rgb(var(--bad)); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation-duration: 0.01ms !important; } }

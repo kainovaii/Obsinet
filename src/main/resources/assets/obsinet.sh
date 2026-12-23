@@ -136,7 +136,7 @@ join() {
     private=$(wg genkey)
     public=$(wg pubkey <<< "$private")
     say "Joining ${site%/}..."
-    answer=$(printf 'code=%s&key=%s' "$code" "$(sed 's/+/%2B/g; s,/,%2F,g; s/=/%3D/g' <<< "$public")" \
+    answer=$(printf 'lan=%s&code=%s&key=%s' "${lan:+yes}" "$code" "$(sed 's/+/%2B/g; s,/,%2F,g; s/=/%3D/g' <<< "$public")" \
         | curl -sS --proto '=https' --max-time 60 -w '\nstatus=%{http_code}\n' --data @- "${site%/}/portal/join") \
         || die "could not reach $site."
     status=$(setting status <(printf '%s\n' "$answer"))
@@ -153,7 +153,9 @@ join() {
     dns=$(setting dns <(printf '%s\n' "$answer"))
     token=$(setting token <(printf '%s\n' "$answer"))
     [ -z "$token" ] || expect token "$token" '^[A-Za-z0-9_-]{43}$'
-    expect prefix "$prefix" '^[0-9a-f]{1,4}(:[0-9a-f]{1,4}){0,3}::/(4[89]|5[0-9]|6[0-4])$'
+    expect prefix "$prefix" '^([0-9a-f]{1,4}(:[0-9a-f]{1,4}){0,3}::/(4[89]|5[0-9]|6[0-4])|[0-9a-f:]{2,39}/128)$'
+    if [[ $prefix == */128 ]]; then expand6 "${prefix%/*}" >/dev/null || die "the server sent an unexpected address."; fi
+    if [[ $prefix == */128 && -n $lan ]]; then die "this device has a single address, it cannot share a network. Join without --lan."; fi
     expect key "$server" '^[A-Za-z0-9+/]{43}=$'
     expect endpoint "$endpoint" '^(\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+):[0-9]{1,5}$'
     expect mtu "$mtu" '^1[2-5][0-9]{2}$'
@@ -178,11 +180,13 @@ join() {
 
 write_files() {
     local prefix=$1 server=$2 endpoint=$3 mtu=$4 dns=$5 wan=$6 lan=$7 private=$8
-    local base=${prefix%/*} source
+    local base=${prefix%/*} source address
     mkdir -p "$DIR" "$(dirname "$CONF")"
     touch "$DIR/open" "$DIR/portal"
-    [ -n "$lan" ] && source=${base}2 || source=${base}1
-    printf '%s\n' "prefix=$prefix" "wan=$wan" "lan=$lan" "address=${base}1" > "$DIR/settings"
+    address=${base}1
+    if [[ $prefix == */128 ]]; then address=$base; fi
+    [ -n "$lan" ] && source=${base}2 || source=$address
+    printf '%s\n' "prefix=$prefix" "wan=$wan" "lan=$lan" "address=$address" > "$DIR/settings"
     cat > "$CONF" <<EOF
 [Interface]
 PrivateKey = $private
@@ -367,6 +371,11 @@ hosts() {
     ip -6 neigh show dev "$lan" | awk '!/^fe80:/ && !/FAILED|INCOMPLETE/ {print $1}' | head -n 100
 }
 
+# A device with a single address only opens ports on that one.
+in_network() {
+    if [[ $(setting prefix) == */128 ]]; then [ "$1" = "$2" ]; else [ "${1:0:16}" = "${2:0:16}" ]; fi
+}
+
 rules() { awk '{print $1 "/" $2 "/" $3}' "$1" | paste -sd , -; }
 
 long6() { sed 's/..../&:/g; s/:$//' <<< "$1"; }
@@ -397,7 +406,7 @@ report() {
     home=$(expand6 "$(setting address)")
     while IFS=/ read -r address proto port; do
         full=$(expand6 "$address") || continue
-        [ "${full:0:16}" = "${home:0:16}" ] && [[ $proto =~ ^(tcp|udp)$ && $port =~ ^[1-9][0-9]{0,4}$ ]] && [ "$port" -le 65535 ] || continue
+        in_network "$full" "$home" && [[ $proto =~ ^(tcp|udp)$ && $port =~ ^[1-9][0-9]{0,4}$ ]] && [ "$port" -le 65535 ] || continue
         say "$(long6 "$full") $proto $port"
     done < <(printf '%s\n' "$answer" | sed -n 's/^port=//p' | head -n 64) > "$DIR/portal.new"
     if cmp -s "$DIR/portal.new" "$DIR/portal"; then
@@ -463,7 +472,7 @@ port_rule() {
     [[ $proto =~ ^(tcp|udp)$ ]] || die "the last word must be tcp or udp."
     full=$(expand6 "$address") || die "$address is not an IPv6 address."
     prefix=$(expand6 "$(setting address)")
-    [ "${full:0:16}" = "${prefix:0:16}" ] || die "$address is not in your network ($(setting address)/64)."
+    in_network "$full" "$prefix" || die "$address is not yours. You have $(setting prefix)."
     line="$(long6 "$full") $proto $port"
     umask 077
     { grep -vxF "$line" "$DIR/open" || true; } > "$DIR/open.new"

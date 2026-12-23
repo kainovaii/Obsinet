@@ -3,20 +3,20 @@
 
 {% block content %}
 <div class="mb-6">
-    <a href="{{ back }}" class="text-xs text-zinc-500 hover:text-white transition-colors">← BACK</a>
-    <h1 class="text-2xl font-bold text-white tracking-tight mt-2">{% if found %}{{ name }}{% else %}Config gone{% endif %}</h1>
-    <p class="text-xs text-zinc-500 mt-1">{% if found %}Shown for 10 minutes and never saved. It contains a private key: anyone who has it can use this network.{% else %}It was never saved. Go back and create a new one.{% endif %}</p>
+    <a href="{{ back }}" class="text-xs text-muted hover:text-ink transition-colors">← Back</a>
+    <h1 class="text-2xl font-extrabold text-ink tracking-tight mt-2">{% if found %}{{ name }}{% else %}Config gone{% endif %}</h1>
+    <p class="text-xs text-muted mt-1">{% if found %}Shown for 10 minutes and never saved. It contains a private key: anyone who has it can use this network.{% else %}It was never saved. Go back and create a new one.{% endif %}</p>
 </div>
 
 {% if found %}
 <div class="space-y-4 text-xs">
     {% if phone %}
-    <section class="bg-zinc-950 border border-zinc-900 p-5 flex flex-col sm:flex-row gap-6">
+    <section class="panel p-5 flex flex-col sm:flex-row gap-6">
         <div class="w-full max-w-xs sm:w-72 shrink-0 bg-white p-2">{{ qr | raw }}</div>
         <div class="min-w-0">
-            <h2 class="text-sm font-bold text-white mb-3">Phone or tablet</h2>
-            <ol class="list-decimal list-inside space-y-2 text-zinc-300">
-                <li>Install <a href="https://www.wireguard.com/install/" target="_blank" rel="noopener" class="underline text-white hover:text-red-400">the WireGuard app</a>.</li>
+            <h2 class="text-sm font-bold text-ink mb-3">Phone or tablet</h2>
+            <ol class="list-decimal list-inside space-y-2 text-ink-2">
+                <li>Install <a href="https://www.wireguard.com/install/" target="_blank" rel="noopener" class="underline text-ink hover:text-brand">the WireGuard app</a>.</li>
                 <li>Tap +, then scan this code.</li>
                 <li>Give it a name and switch it on.</li>
             </ol>
@@ -25,38 +25,38 @@
     {% endif %}
 
     {% if computer %}
-    <section class="bg-zinc-950 border border-zinc-900 p-5">
-        <h2 class="text-sm font-bold text-white mb-3">Windows or Mac</h2>
-        <ol class="list-decimal list-inside space-y-2 text-zinc-300 mb-4">
-            <li>Install <a href="https://www.wireguard.com/install/" target="_blank" rel="noopener" class="underline text-white hover:text-red-400">the WireGuard app</a>.</li>
+    <section class="panel p-5">
+        <h2 class="text-sm font-bold text-ink mb-3">Windows or Mac</h2>
+        <ol class="list-decimal list-inside space-y-2 text-ink-2 mb-4">
+            <li>Install <a href="https://www.wireguard.com/install/" target="_blank" rel="noopener" class="underline text-ink hover:text-brand">the WireGuard app</a>.</li>
             {% if portal %}
-            <li><a href="/portal/config/{{ token }}/file" data-flow="false" class="underline text-white hover:text-red-400">Download obsinet.conf</a>.</li>
+            <li><a href="/portal/config/{{ token }}/file" data-flow="false" class="underline text-ink hover:text-brand">Download obsinet.conf</a>.</li>
             <li>In the app, import the tunnel from this file, then activate it.</li>
             <li>Delete the downloaded file.</li>
             {% else %}
             <li>Save this text as obsinet.conf, import it in the app, then activate it.</li>
             {% endif %}
         </ol>
-        <pre class="bg-black border border-zinc-900 p-4 text-zinc-300 whitespace-pre-wrap break-all select-all">{{ app }}</pre>
+        <pre class="bg-page border border-line p-4 text-ink-2 whitespace-pre-wrap break-all select-all">{{ app }}</pre>
     </section>
     {% endif %}
 
     {% if linux %}
-    <section class="bg-zinc-950 border border-zinc-900 p-5">
-        <h2 class="text-sm font-bold text-white mb-3">Linux</h2>
-        <p class="text-zinc-300 mb-2">Install the tools (Debian or Ubuntu) and open the config file:</p>
-        <pre class="bg-black border border-zinc-900 p-4 text-zinc-300 whitespace-pre-wrap break-all select-all mb-4">sudo apt install wireguard
+    <section class="panel p-5">
+        <h2 class="text-sm font-bold text-ink mb-3">Linux</h2>
+        <p class="text-ink-2 mb-2">Install the tools (Debian or Ubuntu) and open the config file:</p>
+        <pre class="bg-page border border-line p-4 text-ink-2 whitespace-pre-wrap break-all select-all mb-4">sudo apt install wireguard
 sudo install -m 600 /dev/null /etc/wireguard/obsinet.conf
 sudo nano /etc/wireguard/obsinet.conf</pre>
-        <p class="text-zinc-300 mb-2">Paste this and save:</p>
-        <pre class="bg-black border border-zinc-900 p-4 text-zinc-300 whitespace-pre-wrap break-all select-all mb-4">{{ quick }}</pre>
-        <p class="text-zinc-300 mb-2">Start it, now and at every boot:</p>
-        <pre class="bg-black border border-zinc-900 p-4 text-zinc-300 whitespace-pre-wrap break-all select-all">sudo systemctl enable --now wg-quick@obsinet</pre>
+        <p class="text-ink-2 mb-2">Paste this and save:</p>
+        <pre class="bg-page border border-line p-4 text-ink-2 whitespace-pre-wrap break-all select-all mb-4">{{ quick }}</pre>
+        <p class="text-ink-2 mb-2">Start it, now and at every boot:</p>
+        <pre class="bg-page border border-line p-4 text-ink-2 whitespace-pre-wrap break-all select-all">sudo systemctl enable --now wg-quick@obsinet</pre>
     </section>
     {% endif %}
 </div>
 {% if portal %}
-<a href="/portal/check" class="inline-block mt-6 bg-red-500 hover:bg-red-600 text-black text-xs font-bold px-5 py-2.5 transition-colors">IT IS ON, CHECK IT →</a>
+<a href="/portal/check" class="btn btn-primary mt-6">It is on, check it</a>
 {% endif %}
 {% endif %}
 {% endblock %}

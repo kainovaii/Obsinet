@@ -2,9 +2,11 @@ package fr.kainovaii.obsinet.app.services;
 
 import com.obsidian.core.database.DB;
 import fr.kainovaii.obsinet.app.config.EnvConfig;
+import fr.kainovaii.obsinet.app.models.Client;
 import fr.kainovaii.obsinet.app.models.Prefix;
 import fr.kainovaii.obsinet.app.models.Tunnel;
 import fr.kainovaii.obsinet.app.net.Cidr6;
+import fr.kainovaii.obsinet.app.repository.ClientRepository;
 import fr.kainovaii.obsinet.app.repository.PrefixRepository;
 import fr.kainovaii.obsinet.app.repository.TunnelRepository;
 import fr.kainovaii.obsinet.app.router.RouterClient;
@@ -14,9 +16,12 @@ import fr.kainovaii.obsinet.app.router.RouterReport;
 import fr.kainovaii.obsinet.app.wireguard.ConfigVault;
 import fr.kainovaii.obsinet.app.wireguard.KeyPair25519;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.Collectors;
 
 /**
  * Creates and removes client tunnels on the router.
@@ -36,6 +41,7 @@ public class TunnelService
 
     private final TunnelRepository tunnels = new TunnelRepository();
     private final PrefixRepository prefixes = new PrefixRepository();
+    private final ClientRepository clients = new ClientRepository();
     private final GatewayService gateways = new GatewayService();
 
     public List<Tunnel> findAll() { return DB.withConnection(tunnels::findAll); }
@@ -70,6 +76,7 @@ public class TunnelService
         KeyPair25519 keys = KeyPair25519.generate();
         LOCK.lock();
         try {
+            requireActive(requireClientPrefix(prefixId));
             Tunnel tunnel = find(prefixId);
             boolean linked = gateways.isLinked(prefixId);
             if (linked && tunnel != null && tunnel.isInbound()) setInbound(prefixId, false);
@@ -84,15 +91,18 @@ public class TunnelService
     /**
      * Creates the tunnel, or replaces its key, with a public key made by the client itself.
      *
+     * @param shares true when the machine wants to give addresses to others
      * @return the settings of the obsinet client, one "name=value" per line
      */
-    public String join(long clientId, long prefixId, String publicKey)
+    public String join(long clientId, long prefixId, String publicKey, boolean shares)
     {
         String key = publicKey == null ? "" : publicKey.trim();
         if (!KeyPair25519.isPublicKey(key)) throw new IllegalArgumentException("This is not a WireGuard public key.");
         LOCK.lock();
         try {
-            if (requireClientPrefix(prefixId).getClientId() != clientId) throw new IllegalArgumentException("Prefix not found.");
+            Prefix wanted = requireClientPrefix(prefixId);
+            if (wanted.getClientId() != clientId) throw new IllegalArgumentException("Prefix not found.");
+            if (shares && wanted.isAddress()) throw new IllegalArgumentException("This device has a single address, it cannot share a network. Join without --lan, or add it with its own block.");
             Server server = find(prefixId) == null ? install(prefixId, key) : replaceKey(prefixId, key);
             return String.join("\n",
                     "prefix=" + server.prefix().getCidr(),
@@ -115,11 +125,13 @@ public class TunnelService
         LOCK.lock();
         try {
             Prefix prefix = requireClientPrefix(prefixId);
+            requireActive(prefix);
             if (find(prefixId) != null) throw new IllegalArgumentException("This prefix already has a tunnel.");
             String endpoint = requireEndpoint();
 
             JobLog job = new JobLog("Create tunnel " + prefix.getLabel());
             RouterClient router = null;
+            String ruleId = null;
             String peerId = null;
             String routeId = null;
             try {
@@ -129,6 +141,12 @@ public class TunnelService
                 requireUnused(router, prefix);
                 requireUnusedKey(router, prefix, publicKey);
                 job.step("checked " + RouterMonitor.clientInterface() + ", firewall and " + prefix.getCidr());
+
+                if (prefix.isAddress()) {
+                    ruleId = addRule(router, prefix, false);
+                    job.step("added firewall rule " + ruleId + ", inbound closed");
+                    requireEffective(router, prefix, false);
+                }
 
                 peerId = router.add(PEERS, Map.of(
                         "interface", RouterMonitor.clientInterface(),
@@ -155,6 +173,7 @@ public class TunnelService
             } catch (RuntimeException e) {
                 undo(router, job, ROUTES, routeId);
                 undo(router, job, PEERS, peerId);
+                undo(router, job, FILTERS, ruleId);
                 job.failed(reason(e));
                 throw e;
             }
@@ -173,6 +192,7 @@ public class TunnelService
         try {
             Prefix prefix = requireClientPrefix(prefixId);
             requireTunnel(prefixId);
+            requireActive(prefix);
             String endpoint = requireEndpoint();
 
             JobLog job = new JobLog("New key for " + prefix.getLabel());
@@ -216,7 +236,8 @@ public class TunnelService
             JobLog job = new JobLog("Remove tunnel " + prefix.getLabel());
             try {
                 RouterClient router = RouterMonitor.client();
-                for (String menu : List.of(FILTERS, ROUTES, PEERS)) {
+                // The rule of a single address may be what keeps it closed, so it goes last.
+                for (String menu : prefix.isAddress() ? List.of(PEERS, ROUTES, FILTERS) : List.of(FILTERS, ROUTES, PEERS)) {
                     for (String id : owned(router, menu, prefix)) {
                         router.remove(menu, id);
                         job.step("removed " + menu + " " + id);
@@ -237,6 +258,68 @@ public class TunnelService
     }
 
     /**
+     * Switches off every tunnel of a client, or switches them back on. Keys, addresses and rules stay as they are.
+     * All of its tunnels change, or none.
+     */
+    public String setSuspended(long clientId, boolean suspended)
+    {
+        LOCK.lock();
+        try {
+            Client client = DB.withConnection(() -> clients.findBy("id", clientId));
+            if (client == null) throw new IllegalArgumentException("Client not found.");
+            Set<Long> tunnelled = findAll().stream().map(Tunnel::getPrefixId).collect(Collectors.toSet());
+            List<Prefix> own = DB.withConnection(() -> prefixes.findByClient(clientId)).stream().filter(p -> tunnelled.contains(p.getId())).toList();
+
+            JobLog job = new JobLog((suspended ? "Suspend " : "Resume ") + client.getName());
+            RouterClient router = null;
+            List<String> changed = new ArrayList<>();
+            try {
+                if (!own.isEmpty()) {
+                    router = RouterMonitor.client();
+                    Set<String> tags = own.stream().map(TunnelService::tag).collect(Collectors.toSet());
+                    for (Map<String, String> peer : router.get(PEERS)) {
+                        if (!isOwnPeer(peer, tags) || RouterReport.flag(peer, "disabled") == suspended) continue;
+                        changed.add(peer.get(".id"));
+                        switchPeer(router, peer.get(".id"), suspended);
+                        job.step("switched " + (suspended ? "off" : "on") + " peer " + peer.get(".id") + ", " + peer.get("allowed-address"));
+                    }
+                    if (router.get(PEERS).stream().anyMatch(p -> isOwnPeer(p, tags) && RouterReport.flag(p, "disabled") != suspended)) {
+                        throw new RouterException("The router did not switch every tunnel of " + client.getName() + ".");
+                    }
+                }
+                DB.withTransaction(() -> {
+                    Client fresh = clients.findBy("id", clientId);
+                    fresh.set("suspended", suspended ? 1 : 0);
+                    return fresh.saveIt();
+                });
+                job.done();
+                return client.getName();
+            } catch (RuntimeException e) {
+                for (String id : changed) {
+                    try {
+                        switchPeer(router, id, !suspended);
+                        job.step("undone peer " + id);
+                    } catch (RouterException failed) {
+                        job.step("could not undo peer " + id + ", switch it " + (suspended ? "on" : "off") + " by hand");
+                    }
+                }
+                job.failed(reason(e));
+                throw e;
+            }
+        } finally {
+            RouterMonitor.expire();
+            LOCK.unlock();
+        }
+    }
+
+    private static boolean isOwnPeer(Map<String, String> peer, Set<String> tags)
+    {
+        return RouterMonitor.clientInterface().equals(peer.get("interface")) && tags.contains(peer.getOrDefault("comment", ""));
+    }
+
+    private static void switchPeer(RouterClient router, String id, boolean off) { router.update(PEERS, id, Map.of("disabled", off ? "yes" : "no")); }
+
+    /**
      * Lets the internet open connections to a client, or stops it. Replies to the client's own traffic always work.
      */
     public String setInbound(long prefixId, boolean open)
@@ -245,19 +328,22 @@ public class TunnelService
         try {
             Prefix prefix = requireClientPrefix(prefixId);
             requireTunnel(prefixId);
+            if (open) requireActive(prefix);
             JobLog job = new JobLog((open ? "Open" : "Close") + " inbound for " + prefix.getLabel());
             RouterClient router = null;
             String added = null;
             try {
                 router = RouterMonitor.client();
-                for (String id : owned(router, FILTERS, prefix)) {
+                List<String> old = owned(router, FILTERS, prefix);
+                if (open || prefix.isAddress()) {
+                    if (open && !prefix.isAddress()) requireShielded(router, prefix);
+                    added = addRule(router, prefix, open);
+                    job.step("added firewall rule " + added);
+                    requireEffective(router, prefix, open);
+                }
+                for (String id : old) {
                     router.remove(FILTERS, id);
                     job.step("removed firewall rule " + id);
-                }
-                if (open) {
-                    added = allowInbound(router, prefix);
-                    job.step("added firewall rule " + added);
-                    requireEffective(router, prefix);
                 }
                 DB.withTransaction(() -> {
                     Tunnel fresh = tunnels.findByPrefix(prefixId);
@@ -285,6 +371,7 @@ public class TunnelService
         LOCK.lock();
         try {
             requireTunnel(prefixId);
+            requireActive(requireClientPrefix(prefixId));
             gateways.open(requireClientPrefix(prefixId), address, proto, port);
             if (find(prefixId).isInbound()) return;
             try {
@@ -321,32 +408,75 @@ public class TunnelService
     }
 
     /**
-     * Adds the accept rule just above the rule that drops traffic from the uplink.
+     * Adds the inbound rule of a prefix. It goes above the final drop, and a single address goes above the rule of its router,
+     * which covers it too and would otherwise decide first.
      */
-    private static String allowInbound(RouterClient router, Prefix prefix)
+    private String addRule(RouterClient router, Prefix prefix, boolean open)
     {
-        String drop = router.get(FILTERS).stream()
-                .filter(f -> RouterReport.dropsForward(f, RouterMonitor.uplink()))
+        Cidr6 own = Cidr6.parse(prefix.getCidr());
+        String before = router.get(FILTERS).stream()
+                .filter(f -> RouterReport.dropsForward(f, RouterMonitor.uplink()) || prefix.isAddress() && covers(f, own))
                 .map(f -> f.get(".id"))
                 .findFirst()
                 .orElseThrow(() -> new RouterException("No forward drop rule found for " + RouterMonitor.uplink() + ". Fix the firewall first."));
         return router.add(FILTERS, Map.of(
                 "chain", "forward",
-                "action", "accept",
+                "action", open ? "accept" : "drop",
                 "in-interface", RouterMonitor.uplink(),
                 "out-interface", RouterMonitor.clientInterface(),
                 "dst-address", prefix.getCidr(),
                 "comment", tag(prefix),
-                "place-before", drop));
+                "place-before", before));
     }
 
-    private static void requireEffective(RouterClient router, Prefix prefix)
+    /**
+     * Checks that the first rule deciding for a prefix is its own, with the wanted action.
+     */
+    private static void requireEffective(RouterClient router, Prefix prefix, boolean open)
     {
+        Cidr6 own = Cidr6.parse(prefix.getCidr());
         for (Map<String, String> f : router.get(FILTERS)) {
-            if (tag(prefix).equals(f.get("comment"))) return;
             if (RouterReport.dropsForward(f, RouterMonitor.uplink())) break;
+            if (!covers(f, own)) continue;
+            if (tag(prefix).equals(f.get("comment")) && f.getOrDefault("action", "accept").equals(open ? "accept" : "drop")) return;
+            break;
         }
-        throw new RouterException("The router did not place the rule above the drop rule.");
+        throw new RouterException("The router did not place the rule where it decides.");
+    }
+
+    /**
+     * Before a network is opened, every single address inside it must have its own rule, or it would be opened with it.
+     */
+    private void requireShielded(RouterClient router, Prefix prefix)
+    {
+        Set<Long> tunnelled = findAll().stream().map(Tunnel::getPrefixId).collect(Collectors.toSet());
+        Cidr6 network = Cidr6.parse(prefix.getCidr());
+        for (Prefix p : DB.withConnection(() -> prefixes.findByClient(prefix.getClientId()))) {
+            if (!p.isAddress() || !tunnelled.contains(p.getId()) || !network.contains(Cidr6.parse(p.getCidr()))) continue;
+            if (owned(router, FILTERS, p).isEmpty()) {
+                throw new RouterException("The firewall rule of " + p.getLabel() + " is missing on the router. Close its inbound connections first, that puts it back.");
+            }
+        }
+    }
+
+    private static boolean covers(Map<String, String> filter, Cidr6 own)
+    {
+        if (!filter.getOrDefault("comment", "").startsWith("obsinet:") || RouterReport.flag(filter, "disabled")) return false;
+        Cidr6 target = network(filter.get("dst-address"));
+        return target != null && target.contains(own);
+    }
+
+    /**
+     * Marks of the prefixes that may share the space of this one: a router and the single addresses inside its network.
+     */
+    private Set<String> family(Prefix prefix)
+    {
+        Cidr6 own = Cidr6.parse(prefix.getCidr());
+        return DB.withConnection(() -> prefixes.findByClient(prefix.getClientId())).stream()
+                .filter(p -> !p.getId().equals(prefix.getId()) && p.isAddress() != prefix.isAddress())
+                .filter(p -> Cidr6.parse(p.getCidr()).overlaps(own))
+                .map(TunnelService::tag)
+                .collect(Collectors.toSet());
     }
 
     private static List<String> owned(RouterClient router, String menu, Prefix prefix)
@@ -393,15 +523,17 @@ public class TunnelService
     /**
      * Refuses a prefix that something else already uses on the router.
      */
-    private static void requireUnused(RouterClient router, Prefix prefix)
+    private void requireUnused(RouterClient router, Prefix prefix)
     {
         Cidr6 wanted = Cidr6.parse(prefix.getCidr());
+        Set<String> family = family(prefix);
         for (Map<String, String> r : router.get(ROUTES)) {
+            if (family.contains(r.getOrDefault("comment", ""))) continue;
             Cidr6 other = network(r.get("dst-address"));
             if (other != null && other.length() >= wanted.length() && other.overlaps(wanted)) throw taken(prefix, "a route");
         }
         for (Map<String, String> p : router.get(PEERS)) {
-            if (!RouterMonitor.clientInterface().equals(p.get("interface"))) continue;
+            if (!RouterMonitor.clientInterface().equals(p.get("interface")) || family.contains(p.getOrDefault("comment", ""))) continue;
             for (String allowed : p.getOrDefault("allowed-address", "").split(",")) {
                 Cidr6 other = network(allowed);
                 if (other != null && other.overlaps(wanted)) throw taken(prefix, "a peer");
@@ -450,7 +582,7 @@ public class TunnelService
         return String.join("\n",
                 "[Interface]",
                 "PrivateKey = " + privateKey,
-                "Address = " + cidr.address(1) + "/" + cidr.length(),
+                "Address = " + cidr.host() + "/" + cidr.length(),
                 "MTU = " + RouterMonitor.setting("TUNNEL_MTU", "1340") + dnsLine,
                 "",
                 "[Peer]",
@@ -474,6 +606,12 @@ public class TunnelService
         if (prefix == null) throw new IllegalArgumentException("Prefix not found.");
         if (prefix.isInfra()) throw new IllegalArgumentException("Only client prefixes can have a tunnel.");
         return prefix;
+    }
+
+    private void requireActive(Prefix prefix)
+    {
+        Client client = DB.withConnection(() -> clients.findBy("id", prefix.getClientId()));
+        if (client != null && client.isSuspended()) throw new IllegalArgumentException("This client is suspended. Its access must be resumed first.");
     }
 
     private Tunnel find(long prefixId) { return DB.withConnection(() -> tunnels.findByPrefix(prefixId)); }

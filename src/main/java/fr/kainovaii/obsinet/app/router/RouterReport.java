@@ -53,7 +53,7 @@ public final class RouterReport
     /**
      * Checks that apply once a client interface exists: isolation, then one line per tunnel in the database.
      */
-    public static List<Check> clientChecks(String uplink, String clients, Map<String, String> tunnels, Set<String> open, List<Map<String, String>> peers,
+    public static List<Check> clientChecks(String uplink, String clients, Map<String, String> tunnels, Set<String> open, Set<String> suspended, List<Map<String, String>> peers,
                                            List<Map<String, String>> routes, List<Map<String, String>> filters)
     {
         List<Check> out = new ArrayList<>();
@@ -65,12 +65,22 @@ public final class RouterReport
             Map<String, String> peer = peers.stream().filter(p -> t.getKey().equals(p.get("comment"))).findFirst().orElse(null);
             boolean routed = routes.stream().anyMatch(r -> t.getKey().equals(r.get("comment")) && !flag(r, "disabled"));
             String title = "Tunnel " + t.getValue();
-            if (peer == null || flag(peer, "disabled") || !routed) {
+            boolean off = peer != null && flag(peer, "disabled");
+            if (peer != null && routed && suspended.contains(t.getKey())) {
+                out.add(off
+                        ? new Check("ok", title, "Suspended, switched off on the router.")
+                        : new Check("bad", title, "This client is suspended, but its peer is on. Resume it, then suspend it again."));
+                continue;
+            }
+            if (off && routed) {
+                out.add(new Check("bad", title, "Its peer is disabled on the router, but the client is not suspended. Enable it on the router."));
+                continue;
+            }
+            if (peer == null || !routed) {
                 out.add(new Check("bad", title, "Its peer or its route is missing on the router. Remove the tunnel and create it again."));
                 continue;
             }
-            boolean allowed = filters.stream().anyMatch(f -> t.getKey().equals(f.get("comment")) && !flag(f, "disabled"));
-            if (allowed != open.contains(t.getKey())) {
+            if (!inboundMatches(t.getKey(), open.contains(t.getKey()), filters)) {
                 out.add(new Check("bad", title, "Its inbound firewall rule does not match Obsinet. Close inbound, then open it again if needed."));
                 continue;
             }
@@ -80,6 +90,24 @@ public final class RouterReport
             else out.add(new Check("warn", title, "Not connected, last handshake " + peer.get("last-handshake") + " ago."));
         }
         return out;
+    }
+
+    /**
+     * Compares what the first deciding rule does with what Obsinet expects. A single address always needs its own rule,
+     * since the one of its router covers it too.
+     */
+    static boolean inboundMatches(String tag, boolean open, List<Map<String, String>> filters)
+    {
+        Cidr6 own = Cidr6.parse(tag.substring("obsinet:".length()));
+        for (Map<String, String> f : filters) {
+            if (!f.getOrDefault("comment", "").startsWith("obsinet:") || flag(f, "disabled")) continue;
+            Cidr6 target;
+            try { target = Cidr6.containing(f.get("dst-address")); }
+            catch (IllegalArgumentException e) { continue; }
+            if (!target.contains(own)) continue;
+            return tag.equals(f.get("comment")) && f.getOrDefault("action", "accept").equals(open ? "accept" : "drop");
+        }
+        return !open && !own.isSingleAddress();
     }
 
     /**

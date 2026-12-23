@@ -3,122 +3,122 @@
 
 {% block content %}
 <div class="mb-6">
-    <h1 class="text-2xl font-bold text-white tracking-tight">Prefixes</h1>
-    <p class="text-xs text-zinc-500 mt-1">{% if hasBlock %}One cell is one /{{ assignLength }}. Click a cell to see it or assign it.{% else %}Add the block that is routed to you to start.{% endif %}</p>
+    <h1 class="text-2xl font-extrabold text-ink tracking-tight">Prefixes</h1>
+    <p class="text-xs text-muted mt-1">{% if hasBlock %}One cell is one /{{ assignLength }}. Click a cell to see it or assign it.{% else %}Add the block that is routed to you to start.{% endif %}</p>
 </div>
 
 {% if hasBlock %}
 <div class="flex flex-wrap gap-2 mb-4 text-xs">
     {% for b in blocks %}
-    <a href="/prefixes?block={{ b.id }}" class="border px-3 py-1.5 transition-colors {% if b.id == blockId %}border-red-500 text-white{% else %}border-zinc-800 hover:border-zinc-600 text-zinc-400 hover:text-white{% endif %}">{{ b.name }} · {{ b.cidr }}</a>
+    <a href="/prefixes?block={{ b.id }}" class="btn btn-small {% if b.id == blockId %}border-accent text-ink{% endif %}">{{ b.name }} <span class="addr">{{ b.cidr }}</span></a>
     {% endfor %}
 </div>
 
-<div class="grid grid-cols-1 sm:grid-cols-3 gap-px bg-zinc-900 border border-zinc-900 mb-4 text-xs">
-    <div class="bg-zinc-950 px-5 py-4">
-        <div class="text-zinc-500 mb-1">Used</div>
-        <div class="text-white text-sm font-bold">{{ usedCount }} / {{ slots }}</div>
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-px overflow-hidden bg-line panel-grid mb-4 text-xs">
+    <div class="bg-panel px-5 py-4">
+        <div class="text-muted mb-1">Used</div>
+        <div class="text-ink text-sm font-bold">{{ usedCount }} / {{ slots }}</div>
     </div>
-    <div class="bg-zinc-950 px-5 py-4">
-        <div class="text-zinc-500 mb-1">Free</div>
-        <div class="text-white text-sm font-bold">{{ freeCount }}</div>
+    <div class="bg-panel px-5 py-4">
+        <div class="text-muted mb-1">Free</div>
+        <div class="text-ink text-sm font-bold">{{ freeCount }}</div>
     </div>
-    <div class="bg-zinc-950 px-5 py-4">
-        <div class="text-zinc-500 mb-1">Next client prefix</div>
-        <div class="text-white text-sm font-bold break-all">{{ next }}</div>
+    <div class="bg-panel px-5 py-4">
+        <div class="text-muted mb-1">Next client prefix</div>
+        <div class="text-ink text-sm font-bold break-all addr">{{ next }}</div>
     </div>
 </div>
 
 <div class="flex flex-col lg:flex-row gap-4 mb-4">
-    <section class="flex-1 min-w-0 bg-zinc-950 border border-zinc-900 p-5">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 text-xs text-zinc-500">
-            <span class="break-all">{{ blockCidr }}</span>
+    <section class="flex-1 min-w-0 panel p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 text-xs text-muted">
+            <span class="break-all addr">{{ blockCidr }}</span>
             <span class="flex gap-4">
-                <span class="flex items-center gap-2"><span class="w-3 h-3 bg-zinc-300"></span>infra</span>
-                <span class="flex items-center gap-2"><span class="w-3 h-3 bg-red-500"></span>client</span>
-                <span class="flex items-center gap-2"><span class="w-3 h-3 bg-black border border-zinc-700"></span>free</span>
+                <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm bg-fill"></span>infra</span>
+                <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm bg-accent"></span>client</span>
+                <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm bg-page border border-line-hover"></span>free</span>
             </span>
         </div>
 
         <div class="grid grid-cols-8 sm:grid-cols-[repeat(16,minmax(0,1fr))] gap-1">
             {% for c in cells %}
-            <a href="/prefixes?block={{ blockId }}&amp;slot={{ c.slot }}" title="{{ c.title }}" class="h-8 flex items-center justify-center text-[11px] border transition-colors {% if c.infra %}bg-zinc-300 border-zinc-300 text-black font-bold{% elseif c.client %}bg-red-500 border-red-500 text-black font-bold{% else %}bg-black border-zinc-900 hover:border-zinc-600 text-zinc-500 hover:text-white{% endif %} {% if c.selected %}outline outline-2 outline-offset-1 outline-white{% endif %}">{{ c.hex }}</a>
+            <a href="/prefixes?block={{ blockId }}&amp;slot={{ c.slot }}" title="{{ c.title }}" class="h-8 flex items-center justify-center text-[0.75rem] addr rounded border transition-colors {% if c.infra %}bg-fill border-fill text-[#0a1226] font-bold{% elseif c.client %}bg-accent border-transparent text-on-accent font-bold{% else %}bg-page border-line hover:border-line-hover text-muted hover:text-ink{% endif %} {% if c.selected %}outline outline-2 outline-offset-1 outline-ink{% endif %}">{{ c.hex }}</a>
             {% endfor %}
         </div>
 
         {% if paged %}
-        <div class="flex items-center justify-between mt-4 text-xs text-zinc-500">
-            {% if hasPrevious %}<a href="/prefixes?block={{ blockId }}&amp;slot={{ selectedSlot }}&amp;page={{ previousPage }}" class="hover:text-white transition-colors">← PREVIOUS</a>{% else %}<span></span>{% endif %}
+        <div class="flex items-center justify-between mt-4 text-xs text-muted">
+            {% if hasPrevious %}<a href="/prefixes?block={{ blockId }}&amp;slot={{ selectedSlot }}&amp;page={{ previousPage }}" class="hover:text-ink transition-colors">← Previous</a>{% else %}<span></span>{% endif %}
             <span>{{ pageLabel }}</span>
-            {% if hasNext %}<a href="/prefixes?block={{ blockId }}&amp;slot={{ selectedSlot }}&amp;page={{ nextPage }}" class="hover:text-white transition-colors">NEXT →</a>{% else %}<span></span>{% endif %}
+            {% if hasNext %}<a href="/prefixes?block={{ blockId }}&amp;slot={{ selectedSlot }}&amp;page={{ nextPage }}" class="hover:text-ink transition-colors">Next</a>{% else %}<span></span>{% endif %}
         </div>
         {% endif %}
     </section>
 
-    <aside class="lg:w-72 lg:shrink-0 bg-zinc-950 border border-zinc-900 p-5 text-xs space-y-4">
-        <div class="text-zinc-500 uppercase tracking-widest">Selected</div>
+    <aside class="lg:w-72 lg:shrink-0 panel p-5 text-xs space-y-4">
+        <div class="panel-title">Selected</div>
         <div>
-            <div class="text-zinc-500 mb-1">Prefix</div>
-            <div class="text-white break-all">{{ selectedCidr }}</div>
+            <div class="text-muted mb-1">Prefix</div>
+            <div class="text-ink break-all addr">{{ selectedCidr }}</div>
         </div>
         <div>
-            <div class="text-zinc-500 mb-1">First address</div>
-            <div class="text-white break-all">{{ selectedGateway }}</div>
+            <div class="text-muted mb-1">First address</div>
+            <div class="text-ink break-all addr">{{ selectedGateway }}</div>
         </div>
 
         {% if assigned %}
         <div>
-            <div class="text-zinc-500 mb-1">{% if infra %}Infra{% else %}Client{% endif %}</div>
-            <div class="text-white">{{ label }}</div>
+            <div class="text-muted mb-1">{% if infra %}Infra{% else %}Client{% endif %}</div>
+            <div class="text-ink">{% if clientId != 0 %}<a href="/clients/{{ clientId }}" class="underline hover:text-brand transition-colors">{{ label }}</a>{% else %}{{ label }}{% endif %}</div>
         </div>
         <details>
-            <summary class="cursor-pointer list-none inline-block border border-red-500/40 hover:border-red-500 text-red-400 font-bold px-4 py-2 transition-colors">RELEASE</summary>
-            <form method="POST" action="/prefixes/{{ prefixId }}/release" class="mt-3 border-t border-zinc-900 pt-3">
+            <summary class="btn btn-danger">Release</summary>
+            <form method="POST" action="/prefixes/{{ prefixId }}/release" class="mt-3 border-t border-line pt-3">
                 {{ csrf_field() | raw }}
                 <input type="hidden" name="block" value="{{ blockId }}">
                 <input type="hidden" name="slot" value="{{ selectedSlot }}">
-                <p class="text-zinc-500 mb-3">This prefix becomes free and can be given to someone else.</p>
-                <button type="submit" class="bg-red-500 hover:bg-red-600 text-black font-bold px-4 py-2 transition-colors">CONFIRM RELEASE</button>
+                <p class="text-muted mb-3">This prefix becomes free and can be given to someone else.</p>
+                <button type="submit" class="btn btn-danger">Confirm release</button>
             </form>
         </details>
         {% else %}
-        <form method="POST" action="/prefixes" class="space-y-3 border-t border-zinc-900 pt-4">
+        <form method="POST" action="/prefixes" class="space-y-3 border-t border-line pt-4">
             {{ csrf_field() | raw }}
             <input type="hidden" name="block" value="{{ blockId }}">
             <input type="hidden" name="slot" value="{{ selectedSlot }}">
             <div>
-                <label for="kind" class="block text-zinc-500 mb-1.5">Assign to</label>
-                <select id="kind" name="kind" class="input" style="background:#000;font-size:.75rem">
+                <label for="kind" class="block text-muted mb-1.5">Assign to</label>
+                <select id="kind" name="kind" class="input input-small">
                     <option value="client">Client</option>
                     <option value="infra">Infra</option>
                 </select>
             </div>
             <div>
-                <label for="label" class="block text-zinc-500 mb-1.5">Name</label>
-                <input id="label" type="text" name="label" required maxlength="48" autocomplete="off" placeholder="client-01" class="input" style="font-size:.75rem">
+                <label for="label" class="block text-muted mb-1.5">Name</label>
+                <input id="label" type="text" name="label" required maxlength="48" autocomplete="off" placeholder="client-01" class="input input-small">
             </div>
-            <button type="submit" class="w-full bg-red-500 hover:bg-red-600 text-black font-bold px-4 py-2 transition-colors">ASSIGN</button>
+            <button type="submit" class="btn btn-primary w-full">Assign</button>
         </form>
         {% endif %}
     </aside>
 </div>
 {% endif %}
 
-<form method="POST" action="/blocks" class="bg-zinc-950 border border-zinc-900 p-5 text-xs">
+<form method="POST" action="/blocks" class="panel p-5 text-xs">
     {{ csrf_field() | raw }}
-    <div class="text-zinc-500 uppercase tracking-widest mb-4">Add block</div>
+    <div class="panel-title mb-4">Add block</div>
     <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
         <div>
-            <label for="block-name" class="block text-zinc-500 mb-1.5">Name</label>
-            <input id="block-name" type="text" name="name" required maxlength="48" autocomplete="off" placeholder="route64" class="input" style="font-size:.75rem">
+            <label for="block-name" class="block text-muted mb-1.5">Name</label>
+            <input id="block-name" type="text" name="name" required maxlength="48" autocomplete="off" placeholder="route64" class="input input-small">
         </div>
         <div>
-            <label for="block-cidr" class="block text-zinc-500 mb-1.5">Block</label>
-            <input id="block-cidr" type="text" name="cidr" required autocomplete="off" placeholder="2001:db8::/56" class="input" style="font-size:.75rem">
+            <label for="block-cidr" class="block text-muted mb-1.5">Block</label>
+            <input id="block-cidr" type="text" name="cidr" required autocomplete="off" placeholder="2001:db8::/56" class="input input-small">
         </div>
         <div>
-            <label for="block-length" class="block text-zinc-500 mb-1.5">Prefix size per client</label>
-            <select id="block-length" name="assign_length" class="input" style="background:#000;font-size:.75rem">
+            <label for="block-length" class="block text-muted mb-1.5">Prefix size per client</label>
+            <select id="block-length" name="assign_length" class="input input-small">
                 <option value="64">/64 (recommended)</option>
                 <option value="60">/60</option>
                 <option value="56">/56</option>
@@ -126,15 +126,15 @@
                 <option value="48">/48</option>
             </select>
         </div>
-        <button type="submit" class="border border-zinc-800 hover:border-zinc-600 text-zinc-300 hover:text-white font-bold px-4 py-2.5 transition-colors">+ ADD BLOCK</button>
+        <button type="submit" class="btn">+ Add block</button>
     </div>
 </form>
 
 {% if hasBlock and canDelete %}
 <form method="POST" action="/blocks/{{ blockId }}/delete" class="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs">
     {{ csrf_field() | raw }}
-    <span class="text-zinc-500">{{ blockName }} is empty and can be removed.</span>
-    <button type="submit" class="border border-red-500/40 hover:bg-red-500 hover:text-black text-red-400 font-bold px-4 py-2 transition-colors">DELETE BLOCK</button>
+    <span class="text-muted">{{ blockName }} is empty and can be removed.</span>
+    <button type="submit" class="btn btn-danger">Delete block</button>
 </form>
 {% endif %}
 {% endblock %}

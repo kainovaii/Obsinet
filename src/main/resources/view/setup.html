@@ -3,48 +3,50 @@
 
 {% block content %}
 <div class="mb-6">
-    <a href="{{ back }}" class="text-xs text-zinc-500 hover:text-white transition-colors">← BACK</a>
-    <h1 class="text-2xl font-bold text-white tracking-tight mt-2">What will you connect?</h1>
-    <p class="text-xs text-zinc-500 mt-1 break-all">{{ cidr }}</p>
+    <a href="{{ back }}" class="text-xs text-muted hover:text-ink transition-colors">← Back</a>
+    <h1 class="text-2xl font-extrabold text-ink tracking-tight mt-2">What will you connect?</h1>
+    <p class="text-xs text-muted mt-1 break-all addr">{{ cidr }}</p>
 </div>
 
 {% if replaces %}
-<div class="bg-zinc-950 border border-amber-900 px-4 py-3 mb-4 text-xs text-amber-400">You already have a config. Continuing creates a new one, and the device using the old one is disconnected.</div>
+<div class="notice mb-4">You already have a config. Continuing creates a new one, and the device using the old one is disconnected.</div>
 {% endif %}
 
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-    <form method="POST" action="/portal/{{ id }}/config" class="flex flex-col bg-zinc-950 border border-zinc-900 p-5">
+    <form method="POST" action="/portal/{{ id }}/config" class="flex flex-col panel p-5">
         {{ csrf_field() | raw }}
         <input type="hidden" name="device" value="phone">
-        <h2 class="text-sm font-bold text-white mb-2">Phone or tablet</h2>
-        <p class="text-zinc-400 mb-5 flex-1">Android, iPhone, iPad. You scan a code.</p>
-        <button type="submit" class="bg-red-500 hover:bg-red-600 text-black font-bold px-4 py-2.5 transition-colors">CONTINUE</button>
+        <h2 class="text-sm font-bold text-ink mb-2">Phone or tablet</h2>
+        <p class="text-ink-3 mb-5 flex-1">Android, iPhone, iPad. You scan a code.</p>
+        <button type="submit" class="btn btn-primary">Continue</button>
     </form>
-    <form method="POST" action="/portal/{{ id }}/config" class="flex flex-col bg-zinc-950 border border-zinc-900 p-5">
+    <form method="POST" action="/portal/{{ id }}/config" class="flex flex-col panel p-5">
         {{ csrf_field() | raw }}
         <input type="hidden" name="device" value="computer">
-        <h2 class="text-sm font-bold text-white mb-2">Windows or Mac</h2>
-        <p class="text-zinc-400 mb-5 flex-1">You download a file and import it in the app.</p>
-        <button type="submit" class="bg-red-500 hover:bg-red-600 text-black font-bold px-4 py-2.5 transition-colors">CONTINUE</button>
+        <h2 class="text-sm font-bold text-ink mb-2">Windows or Mac</h2>
+        <p class="text-ink-3 mb-5 flex-1">You download a file and import it in the app.</p>
+        <button type="submit" class="btn btn-primary">Continue</button>
     </form>
-    <form method="POST" action="/portal/{{ id }}/router" class="flex flex-col bg-zinc-950 border border-zinc-900 p-5">
+    <form method="POST" action="/portal/{{ id }}/router" class="flex flex-col panel p-5">
         {{ csrf_field() | raw }}
         <input type="hidden" name="on" value="machine">
-        <h2 class="text-sm font-bold text-white mb-2">Linux server or VPS</h2>
-        <p class="text-zinc-400 mb-5 flex-1">One Debian or Ubuntu machine. You paste two lines.</p>
-        <button type="submit" class="bg-red-500 hover:bg-red-600 text-black font-bold px-4 py-2.5 transition-colors">CONTINUE</button>
+        <h2 class="text-sm font-bold text-ink mb-2">Linux server or VPS</h2>
+        <p class="text-ink-3 mb-5 flex-1">One Debian or Ubuntu machine. You paste two lines.</p>
+        <button type="submit" class="btn btn-primary">Continue</button>
     </form>
-    <form method="POST" action="/portal/{{ id }}/router" class="flex flex-col bg-zinc-950 border border-zinc-900 p-5">
+    {% if not single %}
+    <form method="POST" action="/portal/{{ id }}/router" class="flex flex-col panel p-5">
         {{ csrf_field() | raw }}
         <input type="hidden" name="on" value="router">
-        <h2 class="text-sm font-bold text-white mb-2">Router</h2>
-        <p class="text-zinc-400 mb-5 flex-1">A Debian or Ubuntu machine that gives an address to everything plugged behind it.</p>
-        <button type="submit" class="bg-red-500 hover:bg-red-600 text-black font-bold px-4 py-2.5 transition-colors">CONTINUE</button>
+        <h2 class="text-sm font-bold text-ink mb-2">Router</h2>
+        <p class="text-ink-3 mb-5 flex-1">A Debian or Ubuntu machine that gives an address to everything plugged behind it.</p>
+        <button type="submit" class="btn btn-primary">Continue</button>
     </form>
+    {% endif %}
 </div>
-<form method="POST" action="/portal/{{ id }}/config" class="mt-4 text-xs text-zinc-500">
+<form method="POST" action="/portal/{{ id }}/config" class="mt-4 text-xs text-muted">
     {{ csrf_field() | raw }}
     <input type="hidden" name="device" value="linux">
-    Another Linux? <button type="submit" class="underline text-zinc-300 hover:text-white">Get a plain WireGuard config</button>. One config works on one device at a time.
+    Another Linux? <button type="submit" class="underline text-ink-2 hover:text-ink">Get a plain WireGuard config</button>. One config works on one device at a time.
 </form>
 {% endblock %}

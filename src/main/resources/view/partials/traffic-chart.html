@@ -1,0 +1,42 @@
+<section class="panel text-xs">
+    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-line">
+        <h2 class="panel-title">{% if chartTitle is null %}Traffic{% else %}{{ chartTitle }}{% endif %}</h2>
+        <nav class="flex gap-4" aria-label="Period">
+            <a href="{{ chartUrl }}?range=day" class="{% if chart.range == 'day' %}text-ink font-bold{% else %}text-muted hover:text-ink{% endif %} transition-colors">24 h</a>
+            <a href="{{ chartUrl }}?range=week" class="{% if chart.range == 'week' %}text-ink font-bold{% else %}text-muted hover:text-ink{% endif %} transition-colors">7 days</a>
+            <a href="{{ chartUrl }}?range=month" class="{% if chart.range == 'month' %}text-ink font-bold{% else %}text-muted hover:text-ink{% endif %} transition-colors">30 days</a>
+        </nav>
+    </div>
+    {% if not chart.ready %}
+    <div class="px-5 py-8 text-ink-3">No measure for this period yet. The first one takes up to ten minutes.</div>
+    {% else %}
+    <div class="flex flex-wrap gap-x-8 gap-y-2 px-5 pt-4">
+        <span class="flex items-center gap-2 text-muted"><i class="chart-key chart-key-down"></i>Download <b class="text-ink">{{ chart.totals.down }}</b></span>
+        <span class="flex items-center gap-2 text-muted"><i class="chart-key chart-key-up"></i>Upload <b class="text-ink">{{ chart.totals.up }}</b></span>
+    </div>
+    <div class="chart">
+        <div class="chart-plot">
+            <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" preserveAspectRatio="none" role="img" aria-label="Download and upload speed over the last {{ chart.period }}. The table below has the same figures.">
+                {% for v in chart.vertical %}<line class="chart-grid" x1="0" x2="{{ chart.width }}" y1="{{ v.y }}" y2="{{ v.y }}"/>{% endfor %}
+                <path class="chart-area" d="{{ chart.paths.downArea }}"/>
+                <path class="chart-line chart-down" d="{{ chart.paths.down }}"/>
+                <path class="chart-line chart-up" d="{{ chart.paths.up }}"/>
+            </svg>
+            {% for v in chart.vertical %}<span class="chart-y" style="top:{{ v.top }}%">{{ v.label }}</span>{% endfor %}
+            {% for h in chart.horizontal %}<span class="chart-x{% if loop.index is odd %} chart-x-minor{% endif %}" style="left:{{ h.left }}%">{{ h.label }}</span>{% endfor %}
+            <div class="chart-columns" aria-hidden="true">
+                {% for c in chart.columns %}<div class="chart-column"><div class="chart-tip{% if c.right %} chart-tip-left{% endif %}"><div class="chart-time">{{ c.time }}</div>{% if c.known %}<div><i class="chart-key chart-key-down"></i><b>{{ c.down }}</b> down</div><div><i class="chart-key chart-key-up"></i><b>{{ c.up }}</b> up</div>{% else %}<div>not measured</div>{% endif %}</div></div>{% endfor %}
+            </div>
+        </div>
+    </div>
+    <details class="border-t border-line">
+        <summary class="cursor-pointer px-5 py-3 text-muted hover:text-ink transition-colors">Table</summary>
+        <div class="chart-table">
+            <table>
+                <thead><tr><th scope="col">From ({{ chart.totals.zone }})</th><th scope="col">Download</th><th scope="col">Upload</th></tr></thead>
+                <tbody>{% for c in chart.columns %}{% if c.known %}<tr><td>{{ c.time }}</td><td>{{ c.down }}</td><td>{{ c.up }}</td></tr>{% endif %}{% endfor %}</tbody>
+            </table>
+        </div>
+    </details>
+    {% endif %}
+</section>
